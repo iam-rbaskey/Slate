@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { htmlToMarkdown } from '@/lib/importers';
 import { getDocumentById, updateDocument } from '@/lib/local-db';
 import { createVersion, getLatestVersion, getVersion, listVersions, toVersionSummary } from '@/lib/versions-db';
 
@@ -24,9 +23,9 @@ export async function POST(_req: NextRequest, { params }: RouteContext) {
   }
 
   const latest = await getLatestVersion(documentId);
-  if (latest && (htmlToMarkdown(document.content) !== latest.plainText || document.title !== latest.title)) {
+  if (latest && (document.content !== latest.content || document.title !== latest.title)) {
     await createVersion(documentId, {
-      message: `Backup before restoring v${target.versionNumber}`,
+      message: `Auto-saved before restoring v${target.versionNumber}`,
       title: document.title,
       content: document.content,
     });
@@ -37,7 +36,7 @@ export async function POST(_req: NextRequest, { params }: RouteContext) {
     content: target.content,
   });
 
-  const restoredCommit = await createVersion(documentId, {
+  const restoredVersion = await createVersion(documentId, {
     message: `Restored from v${target.versionNumber}`,
     title: target.title,
     content: target.content,
@@ -48,14 +47,7 @@ export async function POST(_req: NextRequest, { params }: RouteContext) {
 
   return NextResponse.json({
     document: updatedDoc,
-    version: toVersionSummary(restoredCommit),
+    version: toVersionSummary(restoredVersion),
     versions,
-    uncommitted: {
-      latestVersion: toVersionSummary(restoredCommit),
-      versionCount: versions.length,
-      hasChanges: false,
-      additions: 0,
-      deletions: 0,
-    },
   });
 }

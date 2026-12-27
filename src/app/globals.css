@@ -277,6 +277,104 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     white-space: pre;
   }
+
+  /* Subscript & superscript */
+  sub,
+  sup {
+    font-size: 0.75em;
+    line-height: 0;
+  }
+
+  /* Paragraph borders & shading (callout boxes) */
+  [data-box-style='border'] {
+    border: 1px solid #94a3b8;
+    border-radius: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    margin-block: 0.5rem;
+  }
+
+  [data-box-style='callout'] {
+    border-left: 4px solid #4f46e5;
+    background-color: #eef2ff;
+    border-radius: 0.25rem;
+    padding: 0.6rem 0.85rem;
+    margin-block: 0.5rem;
+  }
+
+  /* Page break visual indicator */
+  .page-break {
+    position: relative;
+    margin: 2rem -1rem;
+    border-top: 2px dashed #94a3b8;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .page-break::after {
+    content: 'Page Break';
+    position: absolute;
+    left: 50%;
+    top: -10px;
+    transform: translateX(-50%);
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 1px 8px;
+    border-radius: 9999px;
+    border: 1px solid #cbd5e1;
+  }
+
+  /* Find & Replace highlights */
+  .search-result {
+    background-color: #fef08a;
+    border-radius: 2px;
+  }
+
+  .search-result-active {
+    background-color: #fb923c;
+    color: #000000;
+    border-radius: 2px;
+  }
+
+  /* Non-printing formatting marks (¶) */
+  &.show-formatting-marks p::after,
+  &.show-formatting-marks h1::after,
+  &.show-formatting-marks h2::after,
+  &.show-formatting-marks h3::after,
+  &.show-formatting-marks h4::after,
+  &.show-formatting-marks h5::after,
+  &.show-formatting-marks h6::after {
+    content: '¶';
+    color: #94a3b8;
+    margin-left: 2px;
+    font-size: 0.85em;
+    font-weight: 400;
+    user-select: none;
+  }
+}
+
+@media print {
+  .tiptap .page-break {
+    border: none;
+    margin: 0;
+  }
+
+  .tiptap .page-break::after {
+    display: none;
+  }
+
+  .tiptap.show-formatting-marks p::after,
+  .tiptap.show-formatting-marks h1::after,
+  .tiptap.show-formatting-marks h2::after,
+  .tiptap.show-formatting-marks h3::after,
+  .tiptap.show-formatting-marks h4::after,
+  .tiptap.show-formatting-marks h5::after,
+  .tiptap.show-formatting-marks h6::after {
+    display: none;
+  }
 }
 
 div[data-radix-popper-content-wrapper] {

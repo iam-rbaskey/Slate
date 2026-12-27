@@ -1,5 +1,6 @@
 import type { DocumentVersion, DocumentVersionSummary, LocalDocument } from '@/types/document';
 
+import { describeDocumentChange } from './change-summary';
 import { computeLineDiff } from './diff';
 import { htmlToMarkdown } from './importers';
 import { createClient } from './supabase/server';
@@ -127,6 +128,8 @@ export interface CreateVersionInput {
   title: string;
   content: string;
   jsonSnapshot?: string;
+  /** When true, skips creating a duplicate version if title and HTML content match the latest version. */
+  skipIfUnchanged?: boolean;
 }
 
 export async function createVersion(documentId: string, input: CreateVersionInput): Promise<DocumentVersion> {
@@ -137,9 +140,28 @@ export async function createVersion(documentId: string, input: CreateVersionInpu
   const supabase = await createClient();
   const parent = await getLatestVersion(documentId);
 
+  if (input.skipIfUnchanged && parent && parent.title === input.title && parent.content === input.content) {
+    return parent;
+  }
+
   const plainText = htmlToMarkdown(input.content);
-  const diff = computeLineDiff(parent?.plainText ?? '', plainText);
+  const textDiff = computeLineDiff(parent?.plainText ?? '', plainText);
+
+  // If only formatting/styles changed (plain text identical), count changed markup lines so history reflects the change.
+  const styleOnlyChange = parent !== null && parent.content !== input.content && textDiff.additions === 0 && textDiff.deletions === 0;
+  const stats = styleOnlyChange ? computeLineDiff(parent.content, input.content) : textDiff;
+
   const nextNumber = (parent?.versionNumber ?? 0) + 1;
+  const autoMessage = describeDocumentChange({
+    prevTitle: parent?.title ?? null,
+    nextTitle: input.title,
+    prevContent: parent?.content ?? null,
+    nextContent: input.content,
+    prevPlainText: parent?.plainText ?? null,
+    nextPlainText: plainText,
+    additions: textDiff.additions,
+    deletions: textDiff.deletions,
+  });
 
   const { data, error } = await supabase
     .from('document_versions')
@@ -147,13 +169,13 @@ export async function createVersion(documentId: string, input: CreateVersionInpu
       document_id: documentId,
       parent_id: parent?.id ?? null,
       version_number: nextNumber,
-      message: input.message?.trim() || (parent ? `Update v${nextNumber}` : 'Initial version'),
+      message: input.message?.trim() || autoMessage,
       title: input.title,
       content: input.content,
       plain_text: plainText,
       json_snapshot: input.jsonSnapshot ?? '',
-      additions: diff.additions,
-      deletions: diff.deletions,
+      additions: stats.additions,
+      deletions: stats.deletions,
     })
     .select(FULL_COLUMNS)
     .single();
@@ -170,7 +192,7 @@ export async function ensureInitialVersion(doc: LocalDocument): Promise<Document
   if (latest) return latest;
 
   return createVersion(doc.id, {
-    message: 'Initial version',
+    message: 'Original version',
     title: doc.title,
     content: doc.content,
     jsonSnapshot: '',

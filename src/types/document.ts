@@ -49,21 +49,14 @@ export interface InlineDiffPart {
   text: string;
 }
 
-export type DiffMode = 'text' | 'json' | 'html';
+export type DiffMode = 'text' | 'html';
 
 export interface VersionDiffResponse {
   from: DocumentVersionSummary | { id: 'empty'; versionNumber: 0; message: string; title: string; createdAt: number };
-  to: DocumentVersionSummary | { id: 'working'; versionNumber: null; message: string; title: string; createdAt: number };
+  to: DocumentVersionSummary | { id: 'current'; versionNumber: null; message: string; title: string; createdAt: number };
   mode: DiffMode;
   additions: number;
   deletions: number;
+  hasFormattingChanges: boolean;
   lines: DiffLine[];
-}
-
-export interface UncommittedStats {
-  latestVersion: DocumentVersionSummary | null;
-  versionCount: number;
-  hasChanges: boolean;
-  additions: number;
-  deletions: number;
 }

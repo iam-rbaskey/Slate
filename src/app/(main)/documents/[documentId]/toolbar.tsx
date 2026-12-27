@@ -6,13 +6,15 @@ import {
   AlignLeftIcon,
   AlignRightIcon,
   BoldIcon,
+  CaseSensitiveIcon,
   ChevronDownIcon,
   Code2Icon,
   CodeIcon,
-  FileJsonIcon,
-  FileTextIcon,
+  FilePlus2Icon,
   HighlighterIcon,
   ImageIcon,
+  IndentDecreaseIcon,
+  IndentIncreaseIcon,
   ItalicIcon,
   Link2Icon,
   ListCollapseIcon,
@@ -21,6 +23,9 @@ import {
   ListTodoIcon,
   type LucideIcon,
   MinusIcon,
+  OmegaIcon,
+  PaintbrushIcon,
+  PilcrowIcon,
   PlusIcon,
   PrinterIcon,
   QuoteIcon,
@@ -29,7 +34,11 @@ import {
   SearchIcon,
   SeparatorHorizontalIcon,
   SpellCheckIcon,
+  SquareIcon,
   StrikethroughIcon,
+  SubscriptIcon,
+  SuperscriptIcon,
+  TableIcon,
   UnderlineIcon,
   Undo2Icon,
   UploadIcon,
@@ -39,13 +48,21 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
+import { FONT_OPTIONS, ensureGoogleFontLoaded, getFontDisplayLabel } from '@/lib/google-fonts';
+import { type TextCaseMode, transformTextCase } from '@/lib/text-case';
 import { cn } from '@/lib/utils';
 import { useEditorStore } from '@/store/use-editor-store';
 
-import { type EditorViewMode, useDocument } from './document-context';
+import { useDocument } from './document-context';
 
 const MIN_FONT_SIZE = 1;
 const MAX_FONT_SIZE = 400;
@@ -122,15 +139,240 @@ const ColorPalette = ({ value, onSelect, onReset, resetLabel }: ColorPaletteProp
   );
 };
 
+interface CopiedStyle {
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  strike: boolean;
+  superscript: boolean;
+  subscript: boolean;
+  color?: string;
+  highlight?: string;
+  fontFamily?: string;
+  fontSize?: string;
+}
+
+const FormatPainterButton = () => {
+  const editor = useActiveEditor();
+  const [copiedStyle, setCopiedStyle] = useState<CopiedStyle | null>(null);
+
+  useEffect(() => {
+    if (!copiedStyle || !editor) return;
+
+    const handleMouseUp = () => {
+      const { from, to } = editor.state.selection;
+      if (from === to) return;
+
+      let chain = editor.chain().focus();
+      chain = copiedStyle.bold ? chain.setBold() : chain.unsetBold();
+      chain = copiedStyle.italic ? chain.setItalic() : chain.unsetItalic();
+      chain = copiedStyle.underline ? chain.setUnderline() : chain.unsetUnderline();
+      chain = copiedStyle.strike ? chain.setStrike() : chain.unsetStrike();
+      chain = copiedStyle.superscript ? chain.setSuperscript() : chain.unsetSuperscript();
+      chain = copiedStyle.subscript ? chain.setSubscript() : chain.unsetSubscript();
+      chain = copiedStyle.color ? chain.setColor(copiedStyle.color) : chain.unsetColor();
+      chain = copiedStyle.highlight ? chain.setHighlight({ color: copiedStyle.highlight }) : chain.unsetHighlight();
+      if (copiedStyle.fontFamily) chain = chain.setFontFamily(copiedStyle.fontFamily);
+      if (copiedStyle.fontSize) chain = chain.setFontSize(copiedStyle.fontSize);
+      chain.run();
+
+      setCopiedStyle(null);
+      toast.success('Formatting applied.');
+    };
+
+    const dom = editor.view.dom;
+    dom.addEventListener('mouseup', handleMouseUp);
+    return () => dom.removeEventListener('mouseup', handleMouseUp);
+  }, [copiedStyle, editor]);
+
+  const handleClick = () => {
+    if (copiedStyle) {
+      setCopiedStyle(null);
+      return;
+    }
+    if (!editor) return;
+    setCopiedStyle({
+      bold: editor.isActive('bold'),
+      italic: editor.isActive('italic'),
+      underline: editor.isActive('underline'),
+      strike: editor.isActive('strike'),
+      superscript: editor.isActive('superscript'),
+      subscript: editor.isActive('subscript'),
+      color: editor.getAttributes('textStyle').color as string | undefined,
+      highlight: editor.getAttributes('highlight').color as string | undefined,
+      fontFamily: editor.getAttributes('textStyle').fontFamily as string | undefined,
+      fontSize: editor.getAttributes('textStyle').fontSize as string | undefined,
+    });
+    toast.info('Format copied — select text to apply it.');
+  };
+
+  return (
+    <button
+      type="button"
+      aria-label="Format painter"
+      title={copiedStyle ? 'Cancel format painter' : 'Format painter (copy style)'}
+      aria-pressed={Boolean(copiedStyle)}
+      onClick={handleClick}
+      className={cn(
+        'flex h-7 min-w-7 items-center justify-center rounded-sm text-sm hover:bg-neutral-200/80',
+        copiedStyle && 'bg-indigo-100 text-indigo-700 ring-1 ring-indigo-300',
+      )}
+    >
+      <PaintbrushIcon className="size-4" />
+    </button>
+  );
+};
+
+const ChangeCaseButton = () => {
+  const editor = useActiveEditor();
+
+  const applyCase = (mode: TextCaseMode) => {
+    if (!editor) return;
+    const { from, to } = editor.state.selection;
+    if (from === to) {
+      toast.info('Select text first to change case.');
+      return;
+    }
+    const text = editor.state.doc.textBetween(from, to, '\n');
+    editor.chain().focus().insertContentAt({ from, to }, transformTextCase(text, mode)).run();
+  };
+
+  const options: { label: string; mode: TextCaseMode; sample: string }[] = [
+    { label: 'Sentence case', mode: 'sentence', sample: 'Hello world' },
+    { label: 'lowercase', mode: 'lower', sample: 'hello world' },
+    { label: 'UPPERCASE', mode: 'upper', sample: 'HELLO WORLD' },
+    { label: 'Title Case', mode: 'title', sample: 'Hello World' },
+  ];
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="Change case"
+          title="Change case"
+          className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-sm px-1 text-sm hover:bg-neutral-200"
+        >
+          <CaseSensitiveIcon className="size-4" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-44 p-1">
+        {options.map(({ label, mode, sample }) => (
+          <DropdownMenuItem key={mode} onClick={() => applyCase(mode)} className="flex justify-between text-xs">
+            <span>{label}</span>
+            <span className="text-muted-foreground">{sample}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
+
+const BordersShadingButton = () => {
+  const editor = useActiveEditor();
+  const activeType = editor?.isActive('heading') ? 'heading' : 'paragraph';
+  const current = (editor?.getAttributes(activeType).boxStyle as string | undefined) || 'none';
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="Borders and shading"
+          title="Borders & shading"
+          className={cn(
+            'flex h-7 min-w-7 shrink-0 items-center justify-center rounded-sm px-1 text-sm hover:bg-neutral-200',
+            current !== 'none' && 'bg-neutral-200/80',
+          )}
+        >
+          <SquareIcon className="size-4" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-44 p-1">
+        <DropdownMenuItem onClick={() => editor?.commands.setParagraphBoxStyle('none')} className="text-xs">
+          None
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => editor?.commands.setParagraphBoxStyle('border')} className="text-xs">
+          Box Border
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => editor?.commands.setParagraphBoxStyle('callout')} className="text-xs">
+          Shaded Callout
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
+
+const TableGridButton = () => {
+  const editor = useActiveEditor();
+  const [open, setOpen] = useState(false);
+  const [hover, setHover] = useState({ rows: 0, cols: 0 });
+
+  const insert = (rows: number, cols: number) => {
+    editor?.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run();
+    setOpen(false);
+    setHover({ rows: 0, cols: 0 });
+  };
+
+  return (
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="Insert table"
+          title="Insert table"
+          className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-sm px-1 text-sm hover:bg-neutral-200"
+        >
+          <TableIcon className="size-4" />
+        </button>
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent className="p-2.5">
+        <p className="mb-1.5 text-center text-xs font-medium text-slate-600">
+          {hover.rows > 0 ? `${hover.rows} × ${hover.cols} Table` : 'Select table size'}
+        </p>
+        <div className="grid grid-cols-8 gap-0.5" onMouseLeave={() => setHover({ rows: 0, cols: 0 })}>
+          {Array.from({ length: 64 }).map((_, idx) => {
+            const row = Math.floor(idx / 8) + 1;
+            const col = (idx % 8) + 1;
+            const active = row <= hover.rows && col <= hover.cols;
+            return (
+              <button
+                key={idx}
+                type="button"
+                aria-label={`Insert ${row} by ${col} table`}
+                onMouseEnter={() => setHover({ rows: row, cols: col })}
+                onClick={() => insert(row, col)}
+                className={cn(
+                  'size-4 rounded-[2px] border transition',
+                  active ? 'border-indigo-500 bg-indigo-200' : 'border-slate-300 bg-white',
+                )}
+              />
+            );
+          })}
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
+
 const LineHeightButton = () => {
   const editor = useActiveEditor();
 
   const lineHeights = [
     { label: 'Default', value: 'normal' },
-    { label: 'Single', value: '1' },
+    { label: 'Single (1.0)', value: '1' },
     { label: '1.15', value: '1.15' },
     { label: '1.5', value: '1.5' },
-    { label: 'Double', value: '2' },
+    { label: 'Double (2.0)', value: '2' },
+  ];
+
+  const spacings = [
+    { label: 'No space after', after: 0 },
+    { label: 'Small (4pt)', after: 4 },
+    { label: 'Normal (8pt)', after: 8 },
+    { label: 'Relaxed (12pt)', after: 12 },
+    { label: 'Large (18pt)', after: 18 },
   ];
 
   const activeNodeType = editor?.isActive('heading') ? 'heading' : 'paragraph';
@@ -141,26 +383,41 @@ const LineHeightButton = () => {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label="Line height"
-          title="Line height"
+          aria-label="Line and paragraph spacing"
+          title="Line & paragraph spacing"
           className="flex h-7 min-w-7 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
         >
           <ListCollapseIcon className="size-4" />
         </button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent className="flex flex-col gap-y-1 p-1">
+      <DropdownMenuContent className="flex w-44 flex-col gap-y-0.5 p-1">
+        <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Line Height</p>
         {lineHeights.map(({ label, value }) => (
           <button
             key={value}
             type="button"
             onClick={() => editor?.commands.setLineHeight(value)}
             className={cn(
-              'flex items-center gap-x-2 rounded-sm px-2 py-1 hover:bg-neutral-200/80',
-              currentLineHeight === value && 'bg-neutral-200/80',
+              'flex items-center gap-x-2 rounded-sm px-2 py-1 text-left text-xs hover:bg-neutral-200/80',
+              currentLineHeight === value && 'bg-neutral-200/80 font-medium',
             )}
           >
-            <span className="text-sm">{label}</span>
+            {label}
+          </button>
+        ))}
+
+        <DropdownMenuSeparator />
+
+        <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Space After</p>
+        {spacings.map(({ label, after }) => (
+          <button
+            key={after}
+            type="button"
+            onClick={() => editor?.commands.setParagraphSpacing({ after })}
+            className="flex items-center gap-x-2 rounded-sm px-2 py-1 text-left text-xs hover:bg-neutral-200/80"
+          >
+            {label}
           </button>
         ))}
       </DropdownMenuContent>
@@ -281,23 +538,31 @@ const FontSizeButton = () => {
 
 const ListButton = () => {
   const editor = useActiveEditor();
+  const ActiveIcon = editor?.isActive('orderedList') ? ListOrderedIcon : ListIcon;
 
-  const lists = [
-    {
-      label: 'Bullet List',
-      icon: ListIcon,
-      isActive: () => Boolean(editor?.isActive('bulletList')),
-      onClick: () => editor?.commands.toggleBulletList(),
-    },
-    {
-      label: 'Ordered List',
-      icon: ListOrderedIcon,
-      isActive: () => Boolean(editor?.isActive('orderedList')),
-      onClick: () => editor?.commands.toggleOrderedList(),
-    },
+  const bulletStyles = [
+    { label: '• Disc', value: 'disc' },
+    { label: '◦ Circle', value: 'circle' },
+    { label: '▪ Square', value: 'square' },
   ];
 
-  const ActiveIcon = editor?.isActive('orderedList') ? ListOrderedIcon : ListIcon;
+  const orderedStyles = [
+    { label: '1, 2, 3', value: 'decimal' },
+    { label: 'a, b, c', value: 'lower-alpha' },
+    { label: 'A, B, C', value: 'upper-alpha' },
+    { label: 'i, ii, iii', value: 'lower-roman' },
+    { label: 'I, II, III', value: 'upper-roman' },
+  ];
+
+  const applyBulletStyle = (style: string) => {
+    if (!editor?.isActive('bulletList')) editor?.chain().focus().toggleBulletList().run();
+    editor?.commands.setListStyleType('bulletList', style);
+  };
+
+  const applyOrderedStyle = (style: string) => {
+    if (!editor?.isActive('orderedList')) editor?.chain().focus().toggleOrderedList().run();
+    editor?.commands.setListStyleType('orderedList', style);
+  };
 
   return (
     <DropdownMenu>
@@ -305,23 +570,40 @@ const ListButton = () => {
         <button
           type="button"
           aria-label="Lists"
-          title="Lists"
-          className="flex h-7 min-w-7 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
+          title="Bullet & numbered lists"
+          className={cn(
+            'flex h-7 min-w-7 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200',
+            (editor?.isActive('bulletList') || editor?.isActive('orderedList')) && 'bg-neutral-200/80',
+          )}
         >
           <ActiveIcon className="size-4" />
         </button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent className="flex flex-col gap-y-1 p-1">
-        {lists.map(({ label, icon: Icon, onClick, isActive }) => (
+      <DropdownMenuContent className="flex w-40 flex-col gap-y-0.5 p-1">
+        <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Bullets</p>
+        {bulletStyles.map((b) => (
           <button
-            key={label}
+            key={b.value}
             type="button"
-            onClick={onClick}
-            className={cn('flex items-center gap-x-2 rounded-sm px-2 py-1 hover:bg-neutral-200/80', isActive() && 'bg-neutral-200/80')}
+            onClick={() => applyBulletStyle(b.value)}
+            className="rounded-sm px-2 py-1 text-left text-xs hover:bg-neutral-200/80"
           >
-            <Icon className="size-4" />
-            <span className="text-sm">{label}</span>
+            {b.label}
+          </button>
+        ))}
+
+        <DropdownMenuSeparator />
+
+        <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Numbering</p>
+        {orderedStyles.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            onClick={() => applyOrderedStyle(o.value)}
+            className="rounded-sm px-2 py-1 text-left text-xs hover:bg-neutral-200/80"
+          >
+            {o.label}
           </button>
         ))}
       </DropdownMenuContent>
@@ -333,26 +615,10 @@ const AlignButton = () => {
   const editor = useActiveEditor();
 
   const alignments = [
-    {
-      label: 'Align Left',
-      value: 'left',
-      icon: AlignLeftIcon,
-    },
-    {
-      label: 'Align Center',
-      value: 'center',
-      icon: AlignCenterIcon,
-    },
-    {
-      label: 'Align Right',
-      value: 'right',
-      icon: AlignRightIcon,
-    },
-    {
-      label: 'Align Justify',
-      value: 'justify',
-      icon: AlignJustifyIcon,
-    },
+    { label: 'Align Left', value: 'left', icon: AlignLeftIcon },
+    { label: 'Align Center', value: 'center', icon: AlignCenterIcon },
+    { label: 'Align Right', value: 'right', icon: AlignRightIcon },
+    { label: 'Align Justify', value: 'justify', icon: AlignJustifyIcon },
   ];
 
   const activeAlignment = alignments.find(({ value }) => editor?.isActive({ textAlign: value })) ?? alignments[0];
@@ -403,7 +669,6 @@ const ImageButton = () => {
 
   const onUpload = () => {
     const input = document.createElement('input');
-
     input.type = 'file';
     input.accept = 'image/*';
 
@@ -589,7 +854,6 @@ const LinkButton = () => {
 
 const HighlightColorButton = () => {
   const editor = useActiveEditor();
-
   const value = editor?.getAttributes('highlight').color as string | undefined;
 
   return (
@@ -620,7 +884,6 @@ const HighlightColorButton = () => {
 
 const TextColorButton = () => {
   const editor = useActiveEditor();
-
   const value = (editor?.getAttributes('textStyle').color as string | undefined) || '#000000';
 
   return (
@@ -632,8 +895,7 @@ const TextColorButton = () => {
           title="Text color"
           className="flex h-7 min-w-7 shrink-0 flex-col items-center justify-center overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
         >
-          <span className="text-xs">A</span>
-
+          <span className="text-xs font-semibold">A</span>
           <div className="h-0.5 w-full" style={{ backgroundColor: value }} />
         </button>
       </DropdownMenuTrigger>
@@ -653,14 +915,16 @@ const TextColorButton = () => {
 const HeadingLevelButton = () => {
   const editor = useActiveEditor();
 
-  const headings = [
-    { label: 'Heading 1', value: 1, fontSize: '32px' },
-    { label: 'Heading 2', value: 2, fontSize: '24px' },
-    { label: 'Heading 3', value: 3, fontSize: '20px' },
-    { label: 'Heading 4', value: 4, fontSize: '18px' },
-    { label: 'Heading 5', value: 5, fontSize: '16px' },
-    { label: 'Heading 6', value: 6, fontSize: '16px' },
-    { label: 'Normal text', value: 0, fontSize: '16px' },
+  const styles = [
+    { label: 'Normal text', type: 'paragraph', fontSize: '14px', fontWeight: 400 },
+    { label: 'Title', type: 'title', fontSize: '26px', fontWeight: 700 },
+    { label: 'Subtitle', type: 'subtitle', fontSize: '17px', fontWeight: 400, color: '#64748b' },
+    { label: 'Heading 1', level: 1, fontSize: '22px', fontWeight: 700 },
+    { label: 'Heading 2', level: 2, fontSize: '19px', fontWeight: 600 },
+    { label: 'Heading 3', level: 3, fontSize: '16px', fontWeight: 600 },
+    { label: 'Heading 4', level: 4, fontSize: '15px', fontWeight: 600 },
+    { label: 'Heading 5', level: 5, fontSize: '14px', fontWeight: 600 },
+    { label: 'Heading 6', level: 6, fontSize: '13px', fontWeight: 600 },
   ] as const;
 
   const getCurrentHeading = () => {
@@ -669,8 +933,7 @@ const HeadingLevelButton = () => {
         return `Heading ${level}`;
       }
     }
-
-    return headings.at(-1)?.label;
+    return 'Normal text';
   };
 
   return (
@@ -678,32 +941,40 @@ const HeadingLevelButton = () => {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label="Text style"
-          title="Text style"
-          className="flex h-7 min-w-7 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
+          aria-label="Quick styles"
+          title="Quick styles"
+          className="flex h-7 w-[108px] shrink-0 items-center justify-between overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
         >
           <span className="truncate">{getCurrentHeading()}</span>
-
-          <ChevronDownIcon className="ml-2 size-4 shrink-0" />
+          <ChevronDownIcon className="ml-1 size-4 shrink-0" />
         </button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent className="flex flex-col gap-y-1 p-1">
-        {headings.map(({ label, value, fontSize }) => (
-          <DropdownMenuItem key={value} asChild>
+      <DropdownMenuContent className="flex w-52 flex-col gap-y-0.5 p-1">
+        {styles.map((item) => (
+          <DropdownMenuItem key={item.label} asChild>
             <button
               type="button"
               onClick={() => {
-                if (value === 0) editor?.commands.setParagraph();
-                else editor?.commands.toggleHeading({ level: value });
+                if ('level' in item) {
+                  editor?.chain().focus().toggleHeading({ level: item.level }).run();
+                } else if (item.type === 'title') {
+                  editor?.chain().focus().setHeading({ level: 1 }).setFontSize('34px').run();
+                } else if (item.type === 'subtitle') {
+                  editor?.chain().focus().setParagraph().setFontSize('18px').setColor('#64748b').run();
+                } else {
+                  editor?.chain().focus().setParagraph().run();
+                }
               }}
               className={cn(
-                'flex items-center gap-x-2 rounded-sm px-2 py-1 hover:bg-neutral-200/80',
-                ((value === 0 && !editor?.isActive('heading')) || editor?.isActive('heading', { level: value })) && 'bg-neutral-200/80',
+                'flex items-center rounded-sm px-2 py-1 hover:bg-neutral-200/80',
+                (('level' in item && editor?.isActive('heading', { level: item.level })) ||
+                  (!('level' in item) && item.type === 'paragraph' && !editor?.isActive('heading'))) &&
+                  'bg-neutral-200/80',
               )}
-              style={{ fontSize }}
+              style={{ fontSize: item.fontSize, fontWeight: item.fontWeight, color: 'color' in item ? item.color : undefined }}
             >
-              {label}
+              {item.label}
             </button>
           </DropdownMenuItem>
         ))}
@@ -714,14 +985,7 @@ const HeadingLevelButton = () => {
 
 const FontFamilyButton = () => {
   const editor = useActiveEditor();
-
-  const fonts = [
-    { label: 'Arial', value: 'Arial' },
-    { label: 'Times New Roman', value: 'Times New Roman' },
-    { label: 'Courier New', value: 'Courier New' },
-    { label: 'Georgia', value: 'Georgia' },
-    { label: 'Verdana', value: 'Verdana' },
-  ];
+  const currentFont = editor?.getAttributes('textStyle').fontFamily as string | undefined;
 
   return (
     <DropdownMenu>
@@ -730,24 +994,26 @@ const FontFamilyButton = () => {
           type="button"
           aria-label="Font family"
           title="Font family"
-          className="flex h-7 w-[120px] shrink-0 items-center justify-between overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
+          className="flex h-7 w-[116px] shrink-0 items-center justify-between overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
         >
-          <span className="truncate">{(editor?.getAttributes('textStyle').fontFamily as string | undefined) || 'Arial'}</span>
-
-          <ChevronDownIcon className="ml-2 size-4 shrink-0" />
+          <span className="truncate">{getFontDisplayLabel(currentFont)}</span>
+          <ChevronDownIcon className="ml-1 size-4 shrink-0" />
         </button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent className="flex flex-col gap-y-1 p-1">
-        {fonts.map(({ label, value }) => (
-          <DropdownMenuItem key={value} asChild>
+      <DropdownMenuContent className="flex max-h-72 w-52 flex-col gap-y-0.5 overflow-y-auto p-1">
+        {FONT_OPTIONS.map(({ label, value }) => (
+          <DropdownMenuItem key={label} asChild>
             <button
               type="button"
-              onClick={() => editor?.commands.setFontFamily(value)}
+              onMouseEnter={() => ensureGoogleFontLoaded(value)}
+              onClick={() => {
+                ensureGoogleFontLoaded(value);
+                editor?.commands.setFontFamily(value);
+              }}
               className={cn(
                 'flex items-center gap-x-2 rounded-sm px-2 py-1 hover:bg-neutral-200/80',
-                editor?.isActive('textStyle', { fontFamily: value }) && 'bg-neutral-200/80',
-                value === 'Arial' && editor?.getAttributes('textStyle').fontFamily === undefined && 'bg-neutral-200/80',
+                currentFont === value && 'bg-neutral-200/80 font-medium',
               )}
               style={{ fontFamily: value }}
             >
@@ -776,9 +1042,10 @@ const ToolbarButton = ({ label, onClick, isActive, disabled, icon: Icon }: Toolb
       title={label}
       aria-pressed={isActive}
       disabled={disabled}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={cn(
-        'flex h-7 min-w-7 items-center justify-center rounded-sm text-sm hover:bg-neutral-200/80 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
+        'flex h-7 min-w-7 shrink-0 items-center justify-center rounded-sm text-sm hover:bg-neutral-200/80 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
         isActive && 'bg-neutral-200/80',
       )}
     >
@@ -789,7 +1056,7 @@ const ToolbarButton = ({ label, onClick, isActive, disabled, icon: Icon }: Toolb
 
 export const Toolbar = () => {
   const editor = useActiveEditor();
-  const { viewMode, setViewMode } = useDocument();
+  const { showFormattingMarks, setShowFormattingMarks, setIsFindOpen, setIsSymbolsOpen } = useDocument();
   const [spellCheck, setSpellCheck] = useState(true);
 
   useEffect(() => {
@@ -798,163 +1065,116 @@ export const Toolbar = () => {
     }
   }, [editor, spellCheck]);
 
-  const sections: { label: string; icon: LucideIcon; onClick: () => void; disabled?: boolean; isActive?: boolean }[][] = [
+  const sections: ToolbarButtonProps[][] = [
     [
+      { label: 'Undo', icon: Undo2Icon, disabled: !editor?.can().undo(), onClick: () => editor?.commands.undo() },
+      { label: 'Redo', icon: Redo2Icon, disabled: !editor?.can().redo(), onClick: () => editor?.commands.redo() },
+      { label: 'Print', icon: PrinterIcon, onClick: () => window.print() },
+      { label: 'Spell Check', icon: SpellCheckIcon, isActive: spellCheck, onClick: () => setSpellCheck((prev) => !prev) },
       {
-        label: 'Undo',
-        icon: Undo2Icon,
-        disabled: !editor?.can().undo(),
-        onClick: () => editor?.commands.undo(),
-      },
-      {
-        label: 'Redo',
-        icon: Redo2Icon,
-        disabled: !editor?.can().redo(),
-        onClick: () => editor?.commands.redo(),
-      },
-      {
-        label: 'Print',
-        icon: PrinterIcon,
-        onClick: () => window.print(),
-      },
-      {
-        label: 'Spell Check',
-        icon: SpellCheckIcon,
-        isActive: spellCheck,
-        onClick: () => setSpellCheck((prev) => !prev),
+        label: 'Show/Hide formatting marks',
+        icon: PilcrowIcon,
+        isActive: showFormattingMarks,
+        onClick: () => setShowFormattingMarks(!showFormattingMarks),
       },
     ],
     [
-      {
-        label: 'Bold',
-        icon: BoldIcon,
-        isActive: Boolean(editor?.isActive('bold')),
-        disabled: !editor?.can().toggleBold(),
-        onClick: () => editor?.commands.toggleBold(),
-      },
-      {
-        label: 'Italic',
-        icon: ItalicIcon,
-        isActive: Boolean(editor?.isActive('italic')),
-        disabled: !editor?.can().toggleItalic(),
-        onClick: () => editor?.commands.toggleItalic(),
-      },
+      { label: 'Bold', icon: BoldIcon, isActive: Boolean(editor?.isActive('bold')), onClick: () => editor?.commands.toggleBold() },
+      { label: 'Italic', icon: ItalicIcon, isActive: Boolean(editor?.isActive('italic')), onClick: () => editor?.commands.toggleItalic() },
       {
         label: 'Underline',
         icon: UnderlineIcon,
         isActive: Boolean(editor?.isActive('underline')),
-        disabled: !editor?.can().toggleUnderline(),
         onClick: () => editor?.commands.toggleUnderline(),
       },
       {
         label: 'Strikethrough',
         icon: StrikethroughIcon,
         isActive: Boolean(editor?.isActive('strike')),
-        disabled: !editor?.can().toggleStrike(),
         onClick: () => editor?.commands.toggleStrike(),
+      },
+      {
+        label: 'Superscript',
+        icon: SuperscriptIcon,
+        isActive: Boolean(editor?.isActive('superscript')),
+        onClick: () => editor?.commands.toggleSuperscript(),
+      },
+      {
+        label: 'Subscript',
+        icon: SubscriptIcon,
+        isActive: Boolean(editor?.isActive('subscript')),
+        onClick: () => editor?.commands.toggleSubscript(),
       },
       {
         label: 'Inline Code',
         icon: CodeIcon,
         isActive: Boolean(editor?.isActive('code')),
-        disabled: !editor?.can().toggleCode(),
         onClick: () => editor?.commands.toggleCode(),
       },
     ],
     [
+      { label: 'Decrease Indent', icon: IndentDecreaseIcon, onClick: () => editor?.commands.outdent() },
+      { label: 'Increase Indent', icon: IndentIncreaseIcon, onClick: () => editor?.commands.indent() },
+      {
+        label: 'Task List',
+        icon: ListTodoIcon,
+        isActive: Boolean(editor?.isActive('taskList')),
+        onClick: () => editor?.commands.toggleTaskList(),
+      },
       {
         label: 'Code Block',
         icon: Code2Icon,
         isActive: Boolean(editor?.isActive('codeBlock')),
-        disabled: !editor?.can().toggleCodeBlock(),
         onClick: () => editor?.commands.toggleCodeBlock(),
       },
       {
         label: 'Blockquote',
         icon: QuoteIcon,
         isActive: Boolean(editor?.isActive('blockquote')),
-        disabled: !editor?.can().toggleBlockquote(),
         onClick: () => editor?.commands.toggleBlockquote(),
       },
-      {
-        label: 'Horizontal Rule',
-        icon: SeparatorHorizontalIcon,
-        onClick: () => editor?.commands.setHorizontalRule(),
-      },
-      {
-        label: 'List Todo',
-        icon: ListTodoIcon,
-        isActive: Boolean(editor?.isActive('taskList')),
-        disabled: !editor?.can().toggleTaskList(),
-        onClick: () => editor?.commands.toggleTaskList(),
-      },
-      {
-        label: 'Remove Formatting',
-        icon: RemoveFormattingIcon,
-        disabled: !editor?.can().unsetAllMarks(),
-        onClick: () => editor?.commands.unsetAllMarks(),
-      },
+      { label: 'Horizontal Rule', icon: SeparatorHorizontalIcon, onClick: () => editor?.commands.setHorizontalRule() },
+      { label: 'Page Break', icon: FilePlus2Icon, onClick: () => editor?.commands.insertPageBreak() },
+      { label: 'Special Characters & Emoji', icon: OmegaIcon, onClick: () => setIsSymbolsOpen(true) },
+      { label: 'Find & Replace', icon: SearchIcon, onClick: () => setIsFindOpen(true) },
+      { label: 'Clear Formatting', icon: RemoveFormattingIcon, onClick: () => editor?.commands.unsetAllMarks() },
     ],
   ];
 
-  const modes: { id: EditorViewMode; label: string; icon: LucideIcon }[] = [
-    { id: 'rich', label: 'Rich', icon: FileTextIcon },
-    { id: 'markdown', label: 'MD', icon: CodeIcon },
-    { id: 'json', label: 'JSON', icon: FileJsonIcon },
-  ];
-
   return (
-    <div className="flex min-h-[40px] items-center justify-between gap-2 overflow-x-auto rounded-[24px] bg-[#f1f4f9] px-2.5 py-0.5">
-      <div className={cn('flex items-center gap-x-0.5', viewMode !== 'rich' && 'pointer-events-none opacity-40')}>
-        {sections[0].map((item) => (
-          <ToolbarButton key={item.label} {...item} />
-        ))}
+    <div className="flex min-h-[40px] items-center gap-x-0.5 overflow-x-auto rounded-[24px] bg-[#f1f4f9] px-2.5 py-0.5">
+      {sections[0].map((item) => (
+        <ToolbarButton key={item.label} {...item} />
+      ))}
+      <FormatPainterButton />
 
-        <Separator orientation="vertical" className="h-6 bg-neutral-300" />
+      <Separator orientation="vertical" className="mx-0.5 h-6 bg-neutral-300" />
+      <FontFamilyButton />
+      <Separator orientation="vertical" className="mx-0.5 h-6 bg-neutral-300" />
+      <HeadingLevelButton />
+      <Separator orientation="vertical" className="mx-0.5 h-6 bg-neutral-300" />
+      <FontSizeButton />
+      <Separator orientation="vertical" className="mx-0.5 h-6 bg-neutral-300" />
 
-        <FontFamilyButton />
-        <Separator orientation="vertical" className="h-6 bg-neutral-300" />
-        <HeadingLevelButton />
-        <Separator orientation="vertical" className="h-6 bg-neutral-300" />
-        <FontSizeButton />
-        <Separator orientation="vertical" className="h-6 bg-neutral-300" />
+      {sections[1].map((item) => (
+        <ToolbarButton key={item.label} {...item} />
+      ))}
+      <ChangeCaseButton />
+      <TextColorButton />
+      <HighlightColorButton />
 
-        {sections[1].map((item) => (
-          <ToolbarButton key={item.label} {...item} />
-        ))}
+      <Separator orientation="vertical" className="mx-0.5 h-6 bg-neutral-300" />
+      <LinkButton />
+      <ImageButton />
+      <TableGridButton />
+      <AlignButton />
+      <LineHeightButton />
+      <ListButton />
+      <BordersShadingButton />
 
-        <TextColorButton />
-        <HighlightColorButton />
-        <Separator orientation="vertical" className="h-6 bg-neutral-300" />
-        <LinkButton />
-        <ImageButton />
-        <AlignButton />
-        <LineHeightButton />
-        <ListButton />
-
-        {sections[2].map((item) => (
-          <ToolbarButton key={item.label} {...item} />
-        ))}
-      </div>
-
-      <div className="flex shrink-0 items-center rounded-full bg-white p-0.5 shadow-sm" role="group" aria-label="Editor mode">
-        {modes.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setViewMode(id)}
-            aria-pressed={viewMode === id}
-            title={`${label} view`}
-            className={cn(
-              'flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition',
-              viewMode === id ? 'bg-indigo-600 text-white' : 'text-neutral-600 hover:bg-neutral-100',
-            )}
-          >
-            <Icon className="size-3.5" />
-            {label}
-          </button>
-        ))}
-      </div>
+      {sections[2].map((item) => (
+        <ToolbarButton key={item.label} {...item} />
+      ))}
     </div>
   );
 };

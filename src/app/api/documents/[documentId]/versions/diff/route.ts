@@ -12,11 +12,10 @@ interface RouteContext {
   params: Promise<{ documentId: string }>;
 }
 
-const VALID_MODES = new Set<DiffMode>(['text', 'json', 'html']);
+const VALID_MODES = new Set<DiffMode>(['text', 'html']);
 
-function pickSnapshotText(snapshot: { content: string; plainText: string; jsonSnapshot: string }, mode: DiffMode): string {
+function pickSnapshotText(snapshot: { content: string; plainText: string }, mode: DiffMode): string {
   if (mode === 'html') return snapshot.content;
-  if (mode === 'json') return snapshot.jsonSnapshot || snapshot.plainText;
   return snapshot.plainText;
 }
 
@@ -26,9 +25,8 @@ async function resolveDiff(
     fromId: string;
     toId: string;
     mode: DiffMode;
-    workingTitle?: string;
-    workingContent?: string;
-    workingJson?: string;
+    currentTitle?: string;
+    currentContent?: string;
   },
 ): Promise<{ status: number; body: VersionDiffResponse | { error: string } }> {
   const document = await getDocumentById(documentId);
@@ -39,7 +37,7 @@ async function resolveDiff(
   await ensureInitialVersion(document);
 
   let fromMeta: VersionDiffResponse['from'];
-  let fromSnapshot: { content: string; plainText: string; jsonSnapshot: string };
+  let fromSnapshot: { content: string; plainText: string };
 
   if (options.fromId === 'empty') {
     fromMeta = {
@@ -49,44 +47,44 @@ async function resolveDiff(
       title: '',
       createdAt: document.createdAt,
     };
-    fromSnapshot = { content: '', plainText: '', jsonSnapshot: '' };
+    fromSnapshot = { content: '', plainText: '' };
   } else {
     const fromVersion = await getVersion(documentId, options.fromId);
     if (!fromVersion) {
-      return { status: 404, body: { error: 'Base version not found.' } };
+      return { status: 404, body: { error: 'Previous version not found.' } };
     }
     fromMeta = toVersionSummary(fromVersion);
     fromSnapshot = fromVersion;
   }
 
   let toMeta: VersionDiffResponse['to'];
-  let toSnapshot: { content: string; plainText: string; jsonSnapshot: string };
+  let toSnapshot: { content: string; plainText: string };
 
-  if (options.toId === 'working') {
-    const content = options.workingContent ?? document.content;
-    const title = options.workingTitle ?? document.title;
+  if (options.toId === 'current') {
+    const content = options.currentContent ?? document.content;
+    const title = options.currentTitle ?? document.title;
     toMeta = {
-      id: 'working',
+      id: 'current',
       versionNumber: null,
-      message: 'Uncommitted working copy',
+      message: 'Current version',
       title,
       createdAt: Date.now(),
     };
     toSnapshot = {
       content,
       plainText: htmlToMarkdown(content),
-      jsonSnapshot: options.workingJson ?? '',
     };
   } else {
     const toVersion = await getVersion(documentId, options.toId);
     if (!toVersion) {
-      return { status: 404, body: { error: 'Target version not found.' } };
+      return { status: 404, body: { error: 'Selected version not found.' } };
     }
     toMeta = toVersionSummary(toVersion);
     toSnapshot = toVersion;
   }
 
   const diff = computeLineDiff(pickSnapshotText(fromSnapshot, options.mode), pickSnapshotText(toSnapshot, options.mode));
+  const hasFormattingChanges = fromSnapshot.content !== toSnapshot.content && fromSnapshot.plainText === toSnapshot.plainText;
 
   return {
     status: 200,
@@ -96,6 +94,7 @@ async function resolveDiff(
       mode: options.mode,
       additions: diff.additions,
       deletions: diff.deletions,
+      hasFormattingChanges,
       lines: diff.lines,
     },
   };
@@ -105,7 +104,7 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   const { documentId } = await params;
   const searchParams = req.nextUrl.searchParams;
   const fromId = searchParams.get('from') ?? 'empty';
-  const toId = searchParams.get('to') ?? 'working';
+  const toId = searchParams.get('to') ?? 'current';
   const rawMode = searchParams.get('mode') ?? 'text';
   const mode: DiffMode = VALID_MODES.has(rawMode as DiffMode) ? (rawMode as DiffMode) : 'text';
 
@@ -120,9 +119,8 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     from?: unknown;
     to?: unknown;
     mode?: unknown;
-    workingTitle?: unknown;
-    workingContent?: unknown;
-    workingJson?: unknown;
+    currentTitle?: unknown;
+    currentContent?: unknown;
   } = {};
 
   try {
@@ -132,7 +130,7 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   }
 
   const fromId = typeof body.from === 'string' ? body.from : 'empty';
-  const toId = typeof body.to === 'string' ? body.to : 'working';
+  const toId = typeof body.to === 'string' ? body.to : 'current';
   const rawMode = typeof body.mode === 'string' ? body.mode : 'text';
   const mode: DiffMode = VALID_MODES.has(rawMode as DiffMode) ? (rawMode as DiffMode) : 'text';
 
@@ -140,9 +138,8 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     fromId,
     toId,
     mode,
-    workingTitle: typeof body.workingTitle === 'string' ? body.workingTitle : undefined,
-    workingContent: typeof body.workingContent === 'string' ? body.workingContent : undefined,
-    workingJson: typeof body.workingJson === 'string' ? body.workingJson : undefined,
+    currentTitle: typeof body.currentTitle === 'string' ? body.currentTitle : undefined,
+    currentContent: typeof body.currentContent === 'string' ? body.currentContent : undefined,
   });
 
   return NextResponse.json(result.body, { status: result.status });

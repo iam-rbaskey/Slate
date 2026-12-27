@@ -1,7 +1,7 @@
 'use client';
 
 import { format, formatDistanceToNow } from 'date-fns';
-import { CheckIcon, CopyIcon, GitCommitHorizontalIcon, HistoryIcon, Loader2Icon, RotateCcwIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon, HistoryIcon, Loader2Icon, RotateCcwIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -17,33 +17,24 @@ import type { DiffMode, VersionDiffResponse } from '@/types/document';
 import { useDocument } from './document-context';
 
 export const VersionHistoryDialog = () => {
-  const { document: doc, versions, uncommitted, isHistoryOpen, setIsHistoryOpen, refreshVersions, applyRestoredState } = useDocument();
+  const { document: doc, versions, isHistoryOpen, setIsHistoryOpen, applyRestoredState } = useDocument();
 
   const [fromId, setFromId] = useState<string>('empty');
-  const [toId, setToId] = useState<string>('working');
+  const [toId, setToId] = useState<string>('current');
   const [mode, setMode] = useState<DiffMode>('text');
   const [diff, setDiff] = useState<VersionDiffResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
   const [copiedDiff, setCopiedDiff] = useState(false);
 
-  // Refresh version list and pick sensible default comparison on open.
-  useEffect(() => {
-    if (!isHistoryOpen) return;
-    void refreshVersions();
-  }, [isHistoryOpen, refreshVersions]);
-
+  // Select the latest saved version automatically when opening history.
   useEffect(() => {
     if (!isHistoryOpen || versions.length === 0) return;
 
-    if (uncommitted?.hasChanges) {
-      setFromId(versions[0].id);
-      setToId('working');
-    } else {
-      setToId(versions[0].id);
-      setFromId(versions[0].parentId ?? 'empty');
-    }
-  }, [isHistoryOpen, versions.length, uncommitted?.hasChanges]); // eslint-disable-line react-hooks/exhaustive-deps
+    const latest = versions[0];
+    setToId(latest.id);
+    setFromId(latest.parentId ?? 'empty');
+  }, [isHistoryOpen, versions]);
 
   useEffect(() => {
     if (!isHistoryOpen) return;
@@ -52,16 +43,14 @@ export const VersionHistoryDialog = () => {
     setIsLoading(true);
 
     const editor = useEditorStore.getState().editor;
-    const workingContent = editor ? editor.getHTML() : doc.content;
-    const workingJson = editor ? JSON.stringify(editor.getJSON(), null, 2) : '';
+    const currentContent = editor ? editor.getHTML() : doc.content;
 
     getVersionDiff(doc.id, {
       from: fromId,
       to: toId,
       mode,
-      workingTitle: doc.title,
-      workingContent,
-      workingJson,
+      currentTitle: doc.title,
+      currentContent,
     })
       .then((response) => {
         if (!cancelled) setDiff(response);
@@ -69,7 +58,7 @@ export const VersionHistoryDialog = () => {
       .catch((error) => {
         if (!cancelled) {
           setDiff(null);
-          toast.error(error instanceof Error ? error.message : 'Failed to load diff.');
+          toast.error(error instanceof Error ? error.message : 'Failed to load changes.');
         }
       })
       .finally(() => {
@@ -81,50 +70,43 @@ export const VersionHistoryDialog = () => {
     };
   }, [isHistoryOpen, doc.id, doc.title, doc.content, fromId, toId, mode]);
 
-  const handleSelectCommit = (versionId: string, parentId: string | null) => {
+  const handleSelectVersion = (versionId: string, parentId: string | null) => {
     setFromId(parentId ?? 'empty');
     setToId(versionId);
-  };
-
-  const handleSelectWorking = () => {
-    if (versions.length > 0) {
-      setFromId(versions[0].id);
-    } else {
-      setFromId('empty');
-    }
-    setToId('working');
   };
 
   const handleCopyDiff = async () => {
     if (!diff) return;
     const oldLabel = diff.from.id === 'empty' ? 'empty' : `v${diff.from.versionNumber}`;
-    const newLabel = diff.to.id === 'working' ? 'working' : `v${diff.to.versionNumber}`;
+    const newLabel = diff.to.id === 'current' ? 'current' : `v${diff.to.versionNumber}`;
     try {
       await navigator.clipboard.writeText(formatUnifiedDiff(diff.lines, oldLabel, newLabel));
       setCopiedDiff(true);
       setTimeout(() => setCopiedDiff(false), 1500);
     } catch {
-      toast.error('Failed to copy diff.');
+      toast.error('Failed to copy changes.');
     }
   };
 
-  const selectedVersion = toId !== 'working' ? (versions.find((v) => v.id === toId) ?? null) : null;
+  const selectedVersion = toId !== 'current' ? (versions.find((v) => v.id === toId) ?? null) : null;
 
   const handleRestore = async () => {
     if (!selectedVersion) return;
     setIsRestoring(true);
     try {
       const response = await restoreVersion(doc.id, selectedVersion.id);
-      applyRestoredState(response.document, response.versions, response.uncommitted);
+      applyRestoredState(response.document, response.versions);
       setToId(response.version.id);
       setFromId(response.version.parentId ?? 'empty');
-      toast.success(`Restored v${selectedVersion.versionNumber} (saved as v${response.version.versionNumber}).`);
+      toast.success(`Restored version ${selectedVersion.versionNumber}.`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to restore version.');
     } finally {
       setIsRestoring(false);
     }
   };
+
+  const isLatestSelected = selectedVersion && versions.length > 0 && selectedVersion.id === versions[0].id;
 
   return (
     <Dialog open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
@@ -134,96 +116,79 @@ export const VersionHistoryDialog = () => {
             <HistoryIcon className="size-5 text-indigo-600" />
             Version History
             <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-              {versions.length} {versions.length === 1 ? 'commit' : 'commits'}
+              {versions.length} {versions.length === 1 ? 'version' : 'versions'}
             </span>
           </DialogTitle>
-          <DialogDescription>Inspect insertions (+) and deletions (-) across commits or restore any previous version.</DialogDescription>
+          <DialogDescription>
+            Every edit and formatting change is saved automatically. Added lines appear in green (+) and removed lines in red (-).
+          </DialogDescription>
         </DialogHeader>
 
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 md:grid-cols-[300px_1fr]">
-          {/* Commit Timeline */}
+          {/* Version Timeline */}
           <div className="flex min-h-0 flex-col overflow-hidden rounded-md border bg-slate-50/70">
-            <div className="border-b bg-slate-100/80 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Commits</div>
+            <div className="border-b bg-slate-100/80 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Saved Versions
+            </div>
 
-            <div className="flex-1 overflow-y-auto p-2">
-              {uncommitted?.hasChanges && (
-                <button
-                  type="button"
-                  onClick={handleSelectWorking}
-                  className={cn(
-                    'mb-2 flex w-full flex-col gap-1 rounded-md border p-2.5 text-left transition',
-                    toId === 'working'
-                      ? 'border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-200'
-                      : 'border-dashed border-amber-300 bg-amber-50/60 hover:bg-amber-50',
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-amber-800">Working copy (uncommitted)</span>
-                    <DiffStatBar additions={uncommitted.additions} deletions={uncommitted.deletions} />
-                  </div>
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="font-medium text-emerald-700">+{uncommitted.additions}</span>
-                    <span className="font-medium text-rose-700">-{uncommitted.deletions}</span>
-                  </div>
-                </button>
-              )}
+            <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto p-2">
+              {versions.map((version, index) => {
+                const isSelected = toId === version.id;
+                return (
+                  <button
+                    key={version.id}
+                    type="button"
+                    onClick={() => handleSelectVersion(version.id, version.parentId)}
+                    className={cn(
+                      'flex w-full flex-col gap-1 rounded-md border p-2.5 text-left transition',
+                      isSelected ? 'border-indigo-500 bg-white shadow-sm ring-1 ring-indigo-200' : 'border-transparent hover:bg-white',
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                        Version {version.versionNumber}
+                        {index === 0 && (
+                          <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">Current</span>
+                        )}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground" title={format(new Date(version.createdAt), 'PPpp')}>
+                        {format(new Date(version.createdAt), 'p')}
+                      </span>
+                    </div>
 
-              <div className="flex flex-col gap-1.5">
-                {versions.map((version) => {
-                  const isSelected = toId === version.id;
-                  return (
-                    <button
-                      key={version.id}
-                      type="button"
-                      onClick={() => handleSelectCommit(version.id, version.parentId)}
-                      className={cn(
-                        'flex w-full flex-col gap-1 rounded-md border p-2.5 text-left transition',
-                        isSelected ? 'border-indigo-500 bg-white shadow-sm ring-1 ring-indigo-200' : 'border-transparent hover:bg-white',
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-900">
-                          <GitCommitHorizontalIcon className="size-3.5 text-indigo-600" />v{version.versionNumber}
-                        </span>
-                        <span className="font-mono text-[11px] text-slate-400">{version.id.slice(0, 7)}</span>
-                      </div>
+                    <p className="line-clamp-2 text-xs font-medium text-slate-700">{version.message}</p>
 
-                      <p className="line-clamp-2 text-xs font-medium text-slate-800">{version.message}</p>
+                    <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
+                      <span className="text-muted-foreground">{formatDistanceToNow(new Date(version.createdAt), { addSuffix: true })}</span>
 
-                      <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
-                        <span className="text-muted-foreground" title={format(new Date(version.createdAt), 'PPpp')}>
-                          {formatDistanceToNow(new Date(version.createdAt), { addSuffix: true })}
-                        </span>
-
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="font-medium text-emerald-700">+{version.additions}</span>
-                          <span className="font-medium text-rose-700">-{version.deletions}</span>
-                          <DiffStatBar additions={version.additions} deletions={version.deletions} />
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="font-medium text-emerald-700">+{version.additions}</span>
+                        <span className="font-medium text-rose-700">-{version.deletions}</span>
+                        <DiffStatBar additions={version.additions} deletions={version.deletions} />
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Diff Pane */}
+          {/* Changes Pane */}
           <div className="flex min-h-0 flex-col gap-2.5 overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-slate-50 px-3 py-2">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <label className="flex items-center gap-1.5">
-                  <span className="text-muted-foreground">Base</span>
+                  <span className="text-muted-foreground">From</span>
                   <select
-                    aria-label="Base version"
+                    aria-label="Previous version"
                     value={fromId}
                     onChange={(e) => setFromId(e.target.value)}
                     className="rounded border bg-white px-2 py-1 text-xs font-medium"
                   >
-                    <option value="empty">Empty</option>
+                    <option value="empty">Empty document</option>
                     {versions.map((v) => (
                       <option key={v.id} value={v.id}>
-                        v{v.versionNumber} — {v.message.slice(0, 24)}
+                        Version {v.versionNumber} — {v.message.slice(0, 22)}
                       </option>
                     ))}
                   </select>
@@ -232,17 +197,17 @@ export const VersionHistoryDialog = () => {
                 <span className="text-muted-foreground">→</span>
 
                 <label className="flex items-center gap-1.5">
-                  <span className="text-muted-foreground">Compare</span>
+                  <span className="text-muted-foreground">To</span>
                   <select
-                    aria-label="Compare version"
+                    aria-label="Selected version"
                     value={toId}
                     onChange={(e) => setToId(e.target.value)}
                     className="rounded border bg-white px-2 py-1 text-xs font-medium"
                   >
-                    <option value="working">Working copy</option>
+                    <option value="current">Current version</option>
                     {versions.map((v) => (
                       <option key={v.id} value={v.id}>
-                        v{v.versionNumber} — {v.message.slice(0, 24)}
+                        Version {v.versionNumber} — {v.message.slice(0, 22)}
                       </option>
                     ))}
                   </select>
@@ -258,34 +223,54 @@ export const VersionHistoryDialog = () => {
 
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center rounded-md border bg-white p-0.5">
-                  {(['text', 'json', 'html'] as DiffMode[]).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setMode(m)}
-                      className={cn(
-                        'rounded px-2 py-0.5 text-xs font-medium uppercase transition',
-                        mode === m ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100',
-                      )}
-                    >
-                      {m}
-                    </button>
-                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setMode('text')}
+                    className={cn(
+                      'rounded px-2 py-0.5 text-xs font-medium transition',
+                      mode === 'text' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100',
+                    )}
+                  >
+                    Changes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMode('html')}
+                    className={cn(
+                      'rounded px-2 py-0.5 text-xs font-medium transition',
+                      mode === 'html' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100',
+                    )}
+                  >
+                    Formatting
+                  </button>
                 </div>
 
                 <Button type="button" variant="outline" size="sm" onClick={() => void handleCopyDiff()} disabled={!diff}>
                   {copiedDiff ? <CheckIcon className="size-3.5 text-emerald-600" /> : <CopyIcon className="size-3.5" />}
-                  {copiedDiff ? 'Copied' : 'Copy Diff'}
+                  {copiedDiff ? 'Copied' : 'Copy'}
                 </Button>
 
-                {selectedVersion && (
+                {selectedVersion && !isLatestSelected && (
                   <Button type="button" size="sm" onClick={() => void handleRestore()} disabled={isRestoring}>
                     {isRestoring ? <Loader2Icon className="size-3.5 animate-spin" /> : <RotateCcwIcon className="size-3.5" />}
-                    Restore v{selectedVersion.versionNumber}
+                    Restore version {selectedVersion.versionNumber}
                   </Button>
                 )}
               </div>
             </div>
+
+            {diff && mode === 'text' && diff.hasFormattingChanges && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <span>Only formatting or styling changed between these versions.</span>
+                <button
+                  type="button"
+                  onClick={() => setMode('html')}
+                  className="font-semibold text-indigo-700 underline hover:text-indigo-900"
+                >
+                  View formatting changes
+                </button>
+              </div>
+            )}
 
             <div className="min-h-0 flex-1 overflow-auto">
               {isLoading ? (

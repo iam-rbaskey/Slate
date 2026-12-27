@@ -1,20 +1,18 @@
-# Docs by BASKEYS Studio
+# Slate by BASKEYS Studio
 
 A modern document, Markdown, JSON, and code snippet workspace with built-in **GitHub-style version control** (`+` green insertions / `-` red deletions), built by **BASKEYS Studio** with **Next.js 15**, **Tiptap 3**, **Tailwind CSS**, and **Supabase**.
 
 ## Features
 
 - **Rich Document Editing:** Headings (`H1`–`H6`), fonts & sizes (`1–400px`), bold, italic, underline, strikethrough, inline code, text & highlight colors (swatch grid + custom picker + reset), alignment, line height, bullet/ordered/nested task lists, blockquotes, horizontal rules, links, resizable images, and resizable tables.
-- **Multi-Format File Support:** Import via button, **`File → Open / Import file...`**, or **drag-and-drop** onto the home screen:
-  - **`.json`** — validates and pretty-prints inside a formatted JSON code block with syntax highlighting and a one-click **Format** button (also accepts Tiptap doc JSON inside JSON edit mode).
-  - **`.md` / `.markdown`** — converts headings, fenced code blocks, blockquotes, lists, checklists, tables, and inline styles.
+- **Multi-Format File Support:** Import `.json`, `.md`/`.markdown`, `.txt`, and code files via button, **`File → Open / Import file...`**, or **drag-and-drop** onto the home screen:
+  - **`.json`** — validates and pretty-prints inside a formatted JSON code block with a one-click **Format** button.
+  - **`.md` / `.markdown`** — converts headings, fenced code blocks, blockquotes, lists, checklists, tables, and inline styles into a formatted document.
   - **Code files** (`.ts`, `.tsx`, `.js`, `.jsx`, `.py`, `.go`, `.rs`, `.java`, `.sql`, `.sh`, `.css`, `.html`, `.xml`, `.yaml`, `.toml`, `.graphql`, etc.) — auto-detects language and opens inside interactive code blocks with a language selector, copy button, and 2-space `Tab` indentation.
-- **Three Editor Modes:** Switch between **`Rich`** (WYSIWYG), **`MD`** (live Markdown source edit & apply), and **`JSON`** (syntax-highlighted inspector + edit, format, and apply).
-- **GitHub-Style Version Control:**
-  - Every document starts automatically at **`v1` (`Initial version`)**.
-  - Live uncommitted **`+N` / `-M`** counts appear next to the **`Commit`** button as you edit.
-  - Commit named snapshots with a live diff preview (**`Commit`** or **`File → Commit Version`**).
-  - Open **`History`** (or **`File → Version History`**) to browse commits, compare **any two versions** (including `Empty` and `Working copy`), switch between **`TEXT`**, **`JSON`**, and **`HTML`** diffs with line numbers and inline word highlights, **Copy Diff** as a unified patch, or **Restore** any previous version (uncommitted edits are backed up first).
+- **Automatic Version History:**
+  - Every edit, formatting/style change, rename, and margin adjustment is automatically saved as a new version (no manual commit step).
+  - Open **`Version History`** (or **`File → Version History`**) to browse every version with plain-language summaries (`Added content`, `Changed text color`, `Changed font`, `Changed page margins`, etc.).
+  - Compare **any two versions** with green **`+`** additions, red **`-`** deletions, inline word highlights, and **`Changes` / `Formatting`** views, or **Restore** any previous version (your current version is backed up automatically first).
 - **Export & Print:** Download as **JSON (`.json`)**, **Markdown (`.md`)**, **HTML (`.html`)**, **Text (`.txt`)**, or print / save as **PDF**.
 - **Templates & Organization:** Start from blank or 6 built-in templates, search documents by title, paginate, rename (inline or dialog), duplicate/open in new tab, and delete.
 - **Interactive Margin Ruler:** Pointer- and keyboard-accessible left/right margin markers with double-click reset.
@@ -41,7 +39,7 @@ A modern document, Markdown, JSON, and code snippet workspace with built-in **Gi
 │   │   ├── (main)/
 │   │   │   ├── (home)/       # SSR dashboard, search, templates, import, table
 │   │   │   └── documents/
-│   │   │       └── [documentId]/  # Editor, toolbar, ruler, navbar, commit & history UI
+│   │   │       └── [documentId]/  # Editor, toolbar, ruler, navbar, version history UI
 │   │   ├── api/
 │   │   │   ├── documents/         # CRUD + versions, diff, and restore routes
 │   │   │   └── uploads/           # Image uploads to Supabase Storage (`document-images`)

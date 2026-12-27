@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { computeLineDiff } from '@/lib/diff';
-import { htmlToMarkdown } from '@/lib/importers';
 import { getDocumentById, updateDocument } from '@/lib/local-db';
 import { createVersion, ensureInitialVersion, listVersions, toVersionSummary } from '@/lib/versions-db';
-import type { UncommittedStats } from '@/types/document';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,22 +17,10 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ error: 'Document not found.' }, { status: 404 });
   }
 
-  const latest = await ensureInitialVersion(document);
+  await ensureInitialVersion(document);
   const versions = await listVersions(documentId);
 
-  const workingPlain = htmlToMarkdown(document.content);
-  const diff = computeLineDiff(latest.plainText, workingPlain);
-  const hasChanges = diff.additions > 0 || diff.deletions > 0 || document.title !== latest.title;
-
-  const uncommitted: UncommittedStats = {
-    latestVersion: toVersionSummary(latest),
-    versionCount: versions.length,
-    hasChanges,
-    additions: diff.additions,
-    deletions: diff.deletions,
-  };
-
-  return NextResponse.json({ versions, uncommitted });
+  return NextResponse.json({ versions });
 }
 
 export async function POST(req: NextRequest, { params }: RouteContext) {
@@ -46,9 +31,9 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ error: 'Document not found.' }, { status: 404 });
   }
 
-  let body: { message?: unknown; title?: unknown; content?: unknown; jsonSnapshot?: unknown } = {};
+  let body: { message?: unknown; title?: unknown; content?: unknown; jsonSnapshot?: unknown; force?: unknown } = {};
   try {
-    body = (await req.json()) as { message?: unknown; title?: unknown; content?: unknown; jsonSnapshot?: unknown };
+    body = (await req.json()) as { message?: unknown; title?: unknown; content?: unknown; jsonSnapshot?: unknown; force?: unknown };
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
@@ -57,22 +42,21 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
   const content = typeof body.content === 'string' ? body.content : document.content;
   const message = typeof body.message === 'string' ? body.message : undefined;
   const jsonSnapshot = typeof body.jsonSnapshot === 'string' ? body.jsonSnapshot : undefined;
+  const force = body.force === true;
 
   if (title !== document.title || content !== document.content) {
     await updateDocument(documentId, { title, content });
   }
 
   await ensureInitialVersion(document);
-  const version = await createVersion(documentId, { message, title, content, jsonSnapshot });
+  const version = await createVersion(documentId, {
+    message,
+    title,
+    content,
+    jsonSnapshot,
+    skipIfUnchanged: !force,
+  });
   const versions = await listVersions(documentId);
 
-  const uncommitted: UncommittedStats = {
-    latestVersion: toVersionSummary(version),
-    versionCount: versions.length,
-    hasChanges: false,
-    additions: 0,
-    deletions: 0,
-  };
-
-  return NextResponse.json({ version: toVersionSummary(version), versions, uncommitted }, { status: 201 });
+  return NextResponse.json({ version: toVersionSummary(version), versions }, { status: 201 });
 }

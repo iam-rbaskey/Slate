@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { FaCaretDown } from 'react-icons/fa';
 
-import { editorMargin, editorRulerMarkers, editorRulerMarkersMargin, editorWidth } from '@/config/editor';
+import { editorMargin, editorRulerMarkers, editorRulerMarkersMargin } from '@/config/editor';
+import { getPageDimensions } from '@/types/page-settings';
 
 import { useDocument } from './document-context';
 
@@ -9,7 +10,8 @@ const markers = Array.from({ length: editorRulerMarkers }, (_, i) => i);
 
 export const Ruler = () => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { leftMargin, rightMargin, setLeftMargin, setRightMargin } = useDocument();
+  const { leftMargin, rightMargin, setLeftMargin, setRightMargin, pageSettings, zoom } = useDocument();
+  const { width: pageWidth } = getPageDimensions(pageSettings);
 
   const [draggingSide, setDraggingSide] = useState<'left' | 'right' | null>(null);
 
@@ -26,14 +28,14 @@ export const Ruler = () => {
 
       const containerRect = containerRef.current.getBoundingClientRect();
       const relativeX = e.clientX - containerRect.left;
-      const rawPosition = Math.max(0, Math.min(editorWidth, relativeX));
+      const rawPosition = Math.max(0, Math.min(pageWidth, relativeX));
 
       if (draggingSide === 'left') {
-        const maxLeftPosition = editorWidth - rightMarginRef.current - editorRulerMarkersMargin;
+        const maxLeftPosition = pageWidth - rightMarginRef.current - editorRulerMarkersMargin;
         setLeftMargin(Math.round(Math.min(rawPosition, maxLeftPosition)));
       } else {
-        const maxRightPosition = editorWidth - (leftMarginRef.current + editorRulerMarkersMargin);
-        const newRightPosition = Math.max(editorWidth - rawPosition, 0);
+        const maxRightPosition = pageWidth - (leftMarginRef.current + editorRulerMarkersMargin);
+        const newRightPosition = Math.max(pageWidth - rawPosition, 0);
         setRightMargin(Math.round(Math.min(newRightPosition, maxRightPosition)));
       }
     };
@@ -51,10 +53,10 @@ export const Ruler = () => {
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
     };
-  }, [draggingSide, setLeftMargin, setRightMargin]);
+  }, [draggingSide, pageWidth, setLeftMargin, setRightMargin]);
 
-  const maxLeft = editorWidth - rightMargin - editorRulerMarkersMargin;
-  const maxRight = editorWidth - leftMargin - editorRulerMarkersMargin;
+  const maxLeft = pageWidth - rightMargin - editorRulerMarkersMargin;
+  const maxRight = pageWidth - leftMargin - editorRulerMarkersMargin;
 
   const handleLeftDoubleClick = () => {
     setLeftMargin(Math.min(editorMargin, maxLeft));
@@ -87,7 +89,10 @@ export const Ruler = () => {
   };
 
   return (
-    <div className="relative mx-auto flex h-6 select-none items-end border-b border-gray-300 print:hidden" style={{ width: editorWidth }}>
+    <div
+      className="relative mx-auto flex h-6 select-none items-end border-b border-gray-300 print:hidden"
+      style={{ width: pageWidth, display: zoom !== 100 ? 'none' : undefined }}
+    >
       <div ref={containerRef} className="relative size-full">
         <Marker
           position={leftMargin}
@@ -111,9 +116,9 @@ export const Ruler = () => {
         />
 
         <div className="absolute inset-x-0 bottom-0 h-full">
-          <div className="relative h-full" style={{ width: editorWidth }}>
+          <div className="relative h-full" style={{ width: pageWidth }}>
             {markers.map((marker) => {
-              const position = (marker * editorWidth) / (editorRulerMarkers - 1);
+              const position = (marker * pageWidth) / (editorRulerMarkers - 1);
 
               return (
                 <div key={marker} className="absolute bottom-0" style={{ left: `${position}px` }}>
