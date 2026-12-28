@@ -58,6 +58,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { FONT_OPTIONS, ensureGoogleFontLoaded, getFontDisplayLabel } from '@/lib/google-fonts';
+import { uploadImageToStorage } from '@/lib/image-compress';
+import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/plans';
 import { type TextCaseMode, transformTextCase } from '@/lib/text-case';
 import { cn } from '@/lib/utils';
 import { useEditorStore } from '@/store/use-editor-store';
@@ -214,11 +216,11 @@ const FormatPainterButton = () => {
       aria-pressed={Boolean(copiedStyle)}
       onClick={handleClick}
       className={cn(
-        'flex h-7 min-w-7 items-center justify-center rounded-sm text-sm hover:bg-neutral-200/80',
+        'flex h-8 min-w-8 items-center justify-center rounded-sm text-[15.5px] hover:bg-neutral-200/80',
         copiedStyle && 'bg-indigo-100 text-indigo-700 ring-1 ring-indigo-300',
       )}
     >
-      <PaintbrushIcon className="size-4" />
+      <PaintbrushIcon className="size-[18px]" />
     </button>
   );
 };
@@ -251,9 +253,9 @@ const ChangeCaseButton = () => {
           type="button"
           aria-label="Change case"
           title="Change case"
-          className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-sm px-1 text-sm hover:bg-neutral-200"
+          className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-sm px-1 text-[15.5px] hover:bg-neutral-200"
         >
-          <CaseSensitiveIcon className="size-4" />
+          <CaseSensitiveIcon className="size-[18px]" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-44 p-1">
@@ -281,11 +283,11 @@ const BordersShadingButton = () => {
           aria-label="Borders and shading"
           title="Borders & shading"
           className={cn(
-            'flex h-7 min-w-7 shrink-0 items-center justify-center rounded-sm px-1 text-sm hover:bg-neutral-200',
+            'flex h-8 min-w-8 shrink-0 items-center justify-center rounded-sm px-1 text-[15.5px] hover:bg-neutral-200',
             current !== 'none' && 'bg-neutral-200/80',
           )}
         >
-          <SquareIcon className="size-4" />
+          <SquareIcon className="size-[18px]" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-44 p-1">
@@ -321,9 +323,9 @@ const TableGridButton = () => {
           type="button"
           aria-label="Insert table"
           title="Insert table"
-          className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-sm px-1 text-sm hover:bg-neutral-200"
+          className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-sm px-1 text-[15.5px] hover:bg-neutral-200"
         >
-          <TableIcon className="size-4" />
+          <TableIcon className="size-[18px]" />
         </button>
       </DropdownMenuTrigger>
 
@@ -385,9 +387,9 @@ const LineHeightButton = () => {
           type="button"
           aria-label="Line and paragraph spacing"
           title="Line & paragraph spacing"
-          className="flex h-7 min-w-7 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
+          className="flex h-8 min-w-8 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-[15.5px] hover:bg-neutral-200"
         >
-          <ListCollapseIcon className="size-4" />
+          <ListCollapseIcon className="size-[18px]" />
         </button>
       </DropdownMenuTrigger>
 
@@ -492,7 +494,7 @@ const FontSizeButton = () => {
         onClick={decrement}
         className="flex size-7 shrink-0 items-center justify-center rounded-sm hover:bg-neutral-200"
       >
-        <MinusIcon className="size-4" />
+        <MinusIcon className="size-[18px]" />
       </button>
 
       {isEditing ? (
@@ -505,7 +507,7 @@ const FontSizeButton = () => {
           onChange={(e) => setInputValue(e.target.value)}
           onBlur={() => applyFontSize(inputValue)}
           onKeyDown={handleKeyDown}
-          className="h-7 w-10 rounded-sm border border-neutral-400 bg-transparent text-center text-sm focus:outline-none focus:ring-0"
+          className="h-8 w-11 rounded-sm border border-neutral-400 bg-transparent text-center text-[15.5px] focus:outline-none focus:ring-0"
         />
       ) : (
         <button
@@ -516,7 +518,7 @@ const FontSizeButton = () => {
             setInputValue(currentFontSize);
             setIsEditing(true);
           }}
-          className="h-7 w-10 cursor-text rounded-sm border border-neutral-400 bg-transparent text-center text-sm"
+          className="h-8 w-11 cursor-text rounded-sm border border-neutral-400 bg-transparent text-center text-[15.5px]"
         >
           {currentFontSize}
         </button>
@@ -530,7 +532,7 @@ const FontSizeButton = () => {
         onClick={increment}
         className="flex size-7 shrink-0 items-center justify-center rounded-sm hover:bg-neutral-200"
       >
-        <PlusIcon className="size-4" />
+        <PlusIcon className="size-[18px]" />
       </button>
     </div>
   );
@@ -572,7 +574,7 @@ const ListButton = () => {
           aria-label="Lists"
           title="Bullet & numbered lists"
           className={cn(
-            'flex h-7 min-w-7 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200',
+            'flex h-8 min-w-8 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-[15.5px] hover:bg-neutral-200',
             (editor?.isActive('bulletList') || editor?.isActive('orderedList')) && 'bg-neutral-200/80',
           )}
         >
@@ -631,9 +633,9 @@ const AlignButton = () => {
           type="button"
           aria-label="Text alignment"
           title={activeAlignment.label}
-          className="flex h-7 min-w-7 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
+          className="flex h-8 min-w-8 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-[15.5px] hover:bg-neutral-200"
         >
-          <ActiveIcon className="size-4" />
+          <ActiveIcon className="size-[18px]" />
         </button>
       </DropdownMenuTrigger>
 
@@ -648,8 +650,8 @@ const AlignButton = () => {
               editor?.isActive({ textAlign: value }) && 'bg-neutral-200/80',
             )}
           >
-            <Icon className="size-4" />
-            <span className="text-sm">{label}</span>
+            <Icon className="size-[18px]" />
+            <span className="text-[15.5px]">{label}</span>
           </button>
         ))}
       </DropdownMenuContent>
@@ -676,27 +678,15 @@ const ImageButton = () => {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (!file) return;
 
-      if (file.size > 10 * 1024 * 1024) {
-        toast.error('Image must be smaller than 10 MB.');
+      if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+        toast.error('Image must be smaller than 5 MB.');
         return;
       }
 
-      const toastId = toast.loading('Uploading image...');
+      const toastId = toast.loading('Optimizing & uploading image...');
       try {
-        const formData = new FormData();
-        formData.append('file', file);
-
-        const response = await fetch('/api/uploads', {
-          method: 'POST',
-          body: formData,
-        });
-
-        const data = (await response.json()) as { url?: string; error?: string };
-        if (!response.ok || !data.url) {
-          throw new Error(data.error || 'Failed to upload image.');
-        }
-
-        onChange(data.url, file.name || 'Uploaded Image');
+        const url = await uploadImageToStorage(file);
+        onChange(url, file.name || 'Uploaded Image');
         toast.success('Image uploaded.', { id: toastId });
       } catch (error) {
         toast.error(error instanceof Error ? error.message : 'Failed to upload image.', { id: toastId });
@@ -734,9 +724,9 @@ const ImageButton = () => {
             type="button"
             aria-label="Insert image"
             title="Insert image"
-            className="flex h-7 min-w-7 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
+            className="flex h-8 min-w-8 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-[15.5px] hover:bg-neutral-200"
           >
-            <ImageIcon className="size-4" />
+            <ImageIcon className="size-[18px]" />
           </button>
         </DropdownMenuTrigger>
 
@@ -821,11 +811,11 @@ const LinkButton = () => {
           title="Link"
           aria-pressed={hasActiveLink}
           className={cn(
-            'flex h-7 min-w-7 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200',
+            'flex h-8 min-w-8 shrink-0 items-center justify-center overflow-hidden rounded-sm px-1.5 text-[15.5px] hover:bg-neutral-200',
             hasActiveLink && 'bg-neutral-200/80',
           )}
         >
-          <Link2Icon className="size-4" />
+          <Link2Icon className="size-[18px]" />
         </button>
       </DropdownMenuTrigger>
 
@@ -863,9 +853,9 @@ const HighlightColorButton = () => {
           type="button"
           aria-label="Highlight color"
           title="Highlight color"
-          className="flex h-7 min-w-7 shrink-0 flex-col items-center justify-center overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
+          className="flex h-8 min-w-8 shrink-0 flex-col items-center justify-center overflow-hidden rounded-sm px-1.5 text-[15.5px] hover:bg-neutral-200"
         >
-          <HighlighterIcon className="size-4" />
+          <HighlighterIcon className="size-[18px]" />
           <div className="h-0.5 w-full" style={{ backgroundColor: value || 'transparent' }} />
         </button>
       </DropdownMenuTrigger>
@@ -893,9 +883,9 @@ const TextColorButton = () => {
           type="button"
           aria-label="Text color"
           title="Text color"
-          className="flex h-7 min-w-7 shrink-0 flex-col items-center justify-center overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
+          className="flex h-8 min-w-8 shrink-0 flex-col items-center justify-center overflow-hidden rounded-sm px-1.5 text-[15.5px] hover:bg-neutral-200"
         >
-          <span className="text-xs font-semibold">A</span>
+          <span className="text-[14px] font-semibold">A</span>
           <div className="h-0.5 w-full" style={{ backgroundColor: value }} />
         </button>
       </DropdownMenuTrigger>
@@ -943,7 +933,7 @@ const HeadingLevelButton = () => {
           type="button"
           aria-label="Quick styles"
           title="Quick styles"
-          className="flex h-7 w-[108px] shrink-0 items-center justify-between overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
+          className="flex h-8 w-[118px] shrink-0 items-center justify-between overflow-hidden rounded-sm px-1.5 text-[15.5px] hover:bg-neutral-200"
         >
           <span className="truncate">{getCurrentHeading()}</span>
           <ChevronDownIcon className="ml-1 size-4 shrink-0" />
@@ -994,7 +984,7 @@ const FontFamilyButton = () => {
           type="button"
           aria-label="Font family"
           title="Font family"
-          className="flex h-7 w-[116px] shrink-0 items-center justify-between overflow-hidden rounded-sm px-1.5 text-sm hover:bg-neutral-200"
+          className="flex h-8 w-[126px] shrink-0 items-center justify-between overflow-hidden rounded-sm px-1.5 text-[15.5px] hover:bg-neutral-200"
         >
           <span className="truncate">{getFontDisplayLabel(currentFont)}</span>
           <ChevronDownIcon className="ml-1 size-4 shrink-0" />
@@ -1045,11 +1035,11 @@ const ToolbarButton = ({ label, onClick, isActive, disabled, icon: Icon }: Toolb
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={cn(
-        'flex h-7 min-w-7 shrink-0 items-center justify-center rounded-sm text-sm hover:bg-neutral-200/80 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
+        'flex h-8 min-w-8 shrink-0 items-center justify-center rounded-sm text-[15.5px] hover:bg-neutral-200/80 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
         isActive && 'bg-neutral-200/80',
       )}
     >
-      <Icon className="size-4" />
+      <Icon className="size-[18px]" />
     </button>
   );
 };
@@ -1142,7 +1132,7 @@ export const Toolbar = () => {
   ];
 
   return (
-    <div className="flex min-h-[40px] items-center gap-x-0.5 overflow-x-auto rounded-[24px] bg-[#f1f4f9] px-2.5 py-0.5">
+    <div className="flex min-h-[46px] items-center gap-x-0.5 overflow-x-auto rounded-[24px] bg-[#f1f4f9] px-3 py-1">
       {sections[0].map((item) => (
         <ToolbarButton key={item.label} {...item} />
       ))}

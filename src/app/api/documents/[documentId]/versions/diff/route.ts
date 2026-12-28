@@ -54,7 +54,10 @@ async function resolveDiff(
       return { status: 404, body: { error: 'Previous version not found.' } };
     }
     fromMeta = toVersionSummary(fromVersion);
-    fromSnapshot = fromVersion;
+    fromSnapshot = {
+      content: fromVersion.content,
+      plainText: htmlToMarkdown(fromVersion.content),
+    };
   }
 
   let toMeta: VersionDiffResponse['to'];
@@ -80,7 +83,10 @@ async function resolveDiff(
       return { status: 404, body: { error: 'Selected version not found.' } };
     }
     toMeta = toVersionSummary(toVersion);
-    toSnapshot = toVersion;
+    toSnapshot = {
+      content: toVersion.content,
+      plainText: htmlToMarkdown(toVersion.content),
+    };
   }
 
   const diff = computeLineDiff(pickSnapshotText(fromSnapshot, options.mode), pickSnapshotText(toSnapshot, options.mode));

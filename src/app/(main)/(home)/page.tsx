@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 
 import { FullscreenLoader } from '@/components/fullscreen-loader';
-import { listDocuments } from '@/lib/local-db';
+import { countMonthlyDocuments, listDocuments } from '@/lib/local-db';
 
 import { HomeClient } from './home-client';
 
@@ -14,11 +14,11 @@ interface HomePageProps {
 const HomePage = async ({ searchParams }: HomePageProps) => {
   const params = await searchParams;
   const search = typeof params.search === 'string' ? params.search : '';
-  const initialData = await listDocuments({ search, offset: 0, limit: 5 });
+  const [initialData, monthlyCreatedCount] = await Promise.all([listDocuments({ search, offset: 0, limit: 5 }), countMonthlyDocuments()]);
 
   return (
     <Suspense fallback={<FullscreenLoader />}>
-      <HomeClient initialData={initialData} initialSearch={search} />
+      <HomeClient initialData={initialData} initialSearch={search} monthlyCreatedCount={monthlyCreatedCount} />
     </Suspense>
   );
 };

@@ -31,17 +31,18 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ error: 'Document not found.' }, { status: 404 });
   }
 
-  let body: { message?: unknown; title?: unknown; content?: unknown; jsonSnapshot?: unknown; force?: unknown } = {};
+  let body: { message?: unknown; title?: unknown; content?: unknown; leftMargin?: unknown; rightMargin?: unknown; force?: unknown } = {};
   try {
-    body = (await req.json()) as { message?: unknown; title?: unknown; content?: unknown; jsonSnapshot?: unknown; force?: unknown };
+    body = (await req.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
 
   const title = typeof body.title === 'string' ? body.title : document.title;
   const content = typeof body.content === 'string' ? body.content : document.content;
+  const leftMargin = typeof body.leftMargin === 'number' && Number.isFinite(body.leftMargin) ? body.leftMargin : document.leftMargin;
+  const rightMargin = typeof body.rightMargin === 'number' && Number.isFinite(body.rightMargin) ? body.rightMargin : document.rightMargin;
   const message = typeof body.message === 'string' ? body.message : undefined;
-  const jsonSnapshot = typeof body.jsonSnapshot === 'string' ? body.jsonSnapshot : undefined;
   const force = body.force === true;
 
   if (title !== document.title || content !== document.content) {
@@ -53,8 +54,10 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     message,
     title,
     content,
-    jsonSnapshot,
+    leftMargin,
+    rightMargin,
     skipIfUnchanged: !force,
+    isMilestone: force,
   });
   const versions = await listVersions(documentId);
 

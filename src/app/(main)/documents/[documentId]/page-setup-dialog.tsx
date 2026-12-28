@@ -223,8 +223,62 @@ export const PageSetupDialog = () => {
                 onChange={(e) => updatePageSettings({ showPageNumbers: e.target.checked })}
                 className="size-4 accent-indigo-600"
               />
-              Show page number in footer
+              Show page numbers in footer
             </label>
+
+            <label className="flex cursor-pointer items-center gap-2 font-medium">
+              <input
+                type="checkbox"
+                checked={pageSettings.differentFirstPage}
+                onChange={(e) => updatePageSettings({ differentFirstPage: e.target.checked })}
+                className="size-4 accent-indigo-600"
+              />
+              Different first page header &amp; footer
+            </label>
+
+            {pageSettings.differentFirstPage && (
+              <div className="grid grid-cols-2 gap-2 rounded-md border bg-slate-50 p-2">
+                <Input
+                  placeholder="First page header"
+                  value={pageSettings.firstPageHeader}
+                  onChange={(e) => updatePageSettings({ firstPageHeader: e.target.value })}
+                  className="h-8 text-xs"
+                />
+                <Input
+                  placeholder="First page footer"
+                  value={pageSettings.firstPageFooter}
+                  onChange={(e) => updatePageSettings({ firstPageFooter: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+            )}
+
+            <label className="flex cursor-pointer items-center gap-2 font-medium">
+              <input
+                type="checkbox"
+                checked={pageSettings.oddEvenHeaders}
+                onChange={(e) => updatePageSettings({ oddEvenHeaders: e.target.checked })}
+                className="size-4 accent-indigo-600"
+              />
+              Different odd &amp; even page headers/footers
+            </label>
+
+            {pageSettings.oddEvenHeaders && (
+              <div className="grid grid-cols-2 gap-2 rounded-md border bg-slate-50 p-2">
+                <Input
+                  placeholder="Even page header"
+                  value={pageSettings.evenHeader}
+                  onChange={(e) => updatePageSettings({ evenHeader: e.target.value })}
+                  className="h-8 text-xs"
+                />
+                <Input
+                  placeholder="Even page footer"
+                  value={pageSettings.evenFooter}
+                  onChange={(e) => updatePageSettings({ evenFooter: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+            )}
           </div>
         )}
 

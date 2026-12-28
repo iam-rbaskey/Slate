@@ -1,12 +1,12 @@
 import { randomUUID } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 
+import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/plans';
 import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
 const BUCKET = 'document-images';
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
 const ALLOWED_TYPES: Record<string, string> = {
   'image/png': 'png',
@@ -33,8 +33,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Only PNG, JPEG, WebP, and GIF images are supported.' }, { status: 400 });
   }
 
-  if (file.size === 0 || file.size > MAX_FILE_SIZE) {
-    return NextResponse.json({ error: 'Image must be between 1 byte and 10 MB.' }, { status: 400 });
+  if (file.size === 0 || file.size > MAX_IMAGE_UPLOAD_BYTES) {
+    return NextResponse.json({ error: 'Image must be between 1 byte and 5 MB.' }, { status: 400 });
   }
 
   const path = `${new Date().toISOString().slice(0, 10)}/${randomUUID()}.${extension}`;

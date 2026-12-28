@@ -1,9 +1,14 @@
 import { format } from 'date-fns';
-import { FileCode2Icon, FileJsonIcon, FileTextIcon, HardDriveIcon } from 'lucide-react';
+import { ClockIcon, FileCode2Icon, FileJsonIcon, FileTextIcon, FolderIcon, HardDriveIcon, StarIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { SiGoogledocs } from 'react-icons/si';
+import { toast } from 'sonner';
 
 import { TableCell, TableRow } from '@/components/ui/table';
+import { getDocumentPath } from '@/lib/document-url';
+import { updateDocument } from '@/lib/documents-api';
+import { getExpiryInfo } from '@/lib/plans';
+import { cn } from '@/lib/utils';
 import type { DocumentSummary } from '@/types/document';
 
 import { DocumentMenu } from './document-menu';
@@ -11,7 +16,27 @@ import { DocumentMenu } from './document-menu';
 interface DocumentRowProps {
   document: DocumentSummary;
   onChanged: () => void;
+  isTrashedView?: boolean;
 }
+
+export const ExpiryBadge = ({ createdAt, expiresAt }: { createdAt: number; expiresAt?: number | null }) => {
+  const expiry = getExpiryInfo(createdAt, expiresAt);
+  if (!expiry) return null;
+
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
+        expiry.tone === 'neutral' && 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+        expiry.tone === 'warning' && 'bg-amber-100 text-amber-800',
+        (expiry.tone === 'urgent' || expiry.tone === 'expired') && 'bg-rose-100 text-rose-700',
+      )}
+    >
+      <ClockIcon className="size-3" />
+      {expiry.label}
+    </span>
+  );
+};
 
 const KindBadge = ({ kind, language }: { kind?: DocumentSummary['kind']; language?: string }) => {
   if (kind === 'json') {
@@ -34,19 +59,30 @@ const KindBadge = ({ kind, language }: { kind?: DocumentSummary['kind']; languag
   return null;
 };
 
-export const DocumentRow = ({ document, onChanged }: DocumentRowProps) => {
+export const DocumentRow = ({ document, onChanged, isTrashedView }: DocumentRowProps) => {
   const router = useRouter();
 
   const onNewTabClick = () => {
-    window.open(`/documents/${document.id}`, '_blank', 'noopener,noreferrer');
+    window.open(getDocumentPath(document), '_blank', 'noopener,noreferrer');
   };
 
   const onRowClick = () => {
-    router.push(`/documents/${document.id}`);
+    if (isTrashedView) return;
+    router.push(getDocumentPath(document));
+  };
+
+  const onStarClick = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await updateDocument(document.id, { isStarred: !document.isStarred });
+      onChanged();
+    } catch {
+      toast.error('Could not update star.');
+    }
   };
 
   return (
-    <TableRow onClick={onRowClick} className="cursor-pointer">
+    <TableRow onClick={onRowClick} className={cn(!isTrashedView && 'cursor-pointer')}>
       <TableCell className="w-[50px]">
         {document.kind === 'json' ? (
           <FileJsonIcon className="size-6 text-amber-600" />
@@ -59,23 +95,52 @@ export const DocumentRow = ({ document, onChanged }: DocumentRowProps) => {
         )}
       </TableCell>
 
-      <TableCell className="font-medium md:w-[45%]">
-        <span className="inline-flex items-center">
+      <TableCell className="font-medium md:w-[40%]">
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          {!isTrashedView && (
+            <button
+              type="button"
+              aria-label="Toggle star"
+              onClick={(e) => void onStarClick(e)}
+              className="text-slate-300 hover:text-amber-500"
+            >
+              <StarIcon className={cn('size-3.5', document.isStarred && 'fill-amber-400 text-amber-500')} />
+            </button>
+          )}
           <span>{document.title}</span>
           <KindBadge kind={document.kind} language={document.language} />
+          {document.folder && (
+            <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+              <FolderIcon className="size-2.5" />
+              {document.folder}
+            </span>
+          )}
         </span>
       </TableCell>
+
       <TableCell className="hidden text-muted-foreground md:table-cell">
         <div className="flex items-center gap-2">
           <HardDriveIcon className="size-4" />
-          Local
+          Cloud
         </div>
+      </TableCell>
+
+      <TableCell>
+        <ExpiryBadge createdAt={document.createdAt} expiresAt={document.expiresAt} />
       </TableCell>
 
       <TableCell className="hidden text-muted-foreground md:table-cell">{format(new Date(document.updatedAt), 'MMM dd, yyyy')}</TableCell>
 
       <TableCell className="text-right">
-        <DocumentMenu documentId={document.id} title={document.title} onNewTab={onNewTabClick} onChanged={onChanged} />
+        <DocumentMenu
+          documentId={document.id}
+          title={document.title}
+          isStarred={document.isStarred}
+          folder={document.folder}
+          isTrashed={isTrashedView || Boolean(document.deletedAt)}
+          onNewTab={onNewTabClick}
+          onChanged={onChanged}
+        />
       </TableCell>
     </TableRow>
   );

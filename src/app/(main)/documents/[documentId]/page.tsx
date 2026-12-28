@@ -1,5 +1,6 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
+import { getDocumentPath, getDocumentSlug } from '@/lib/document-url';
 import { getDocumentById } from '@/lib/local-db';
 
 import { Document } from './document';
@@ -16,6 +17,14 @@ const DocumentIdPage = async ({ params }: DocumentIdPageProps) => {
 
   if (!document) {
     notFound();
+  }
+
+  // Canonicalize legacy UUIDs or stale title slugs to Option B `/documents/<slug>-<publicId>`.
+  if (document.publicId) {
+    const canonicalSlug = getDocumentSlug(document.title, document.publicId);
+    if (documentId !== canonicalSlug) {
+      redirect(getDocumentPath(document));
+    }
   }
 
   return <Document initialDocument={document} />;

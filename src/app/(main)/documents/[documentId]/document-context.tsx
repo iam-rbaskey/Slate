@@ -4,28 +4,37 @@ import { type PropsWithChildren, createContext, useCallback, useContext, useEffe
 import { toast } from 'sonner';
 
 import { useDebounce } from '@/hooks/use-debounce';
+import { getDocumentPath } from '@/lib/document-url';
 import { listVersions, saveVersion, updateDocument } from '@/lib/documents-api';
+import { clearOfflinePatch, getOfflinePatch, saveOfflinePatch } from '@/lib/offline-store';
+import { AUTO_VERSION_IDLE_MS } from '@/lib/plans';
 import { useEditorStore } from '@/store/use-editor-store';
 import type { DocumentVersionSummary, LocalDocument } from '@/types/document';
-import { DEFAULT_PAGE_SETTINGS, type PageSettings } from '@/types/page-settings';
+import { type PageSettings, mergePageSettings } from '@/types/page-settings';
 
-export type SaveStatus = 'saved' | 'saving' | 'error';
+export type SaveStatus = 'saved' | 'saving' | 'offline' | 'error';
 
 interface DocumentPatch {
   title?: string;
   content?: string;
   leftMargin?: number;
   rightMargin?: number;
+  pageSettings?: Partial<PageSettings>;
 }
 
 interface DocumentContextValue {
   document: LocalDocument;
   saveStatus: SaveStatus;
+  isOffline: boolean;
+  isSuggesting: boolean;
+  setIsSuggesting: (enabled: boolean) => void;
   leftMargin: number;
   rightMargin: number;
   versions: DocumentVersionSummary[];
   pageSettings: PageSettings;
   zoom: number;
+  totalPages: number;
+  setTotalPages: (pages: number) => void;
   showRuler: boolean;
   showOutline: boolean;
   showFormattingMarks: boolean;
@@ -36,6 +45,13 @@ interface DocumentContextValue {
   isSymbolsOpen: boolean;
   isWordCountOpen: boolean;
   isShortcutsOpen: boolean;
+  isStylesOpen: boolean;
+  isReferencesOpen: boolean;
+  isProofingOpen: boolean;
+  isAccessibilityOpen: boolean;
+  isDrawingOpen: boolean;
+  isImageOptionsOpen: boolean;
+  isSnippetsOpen: boolean;
   openHistory: () => void;
   setIsHistoryOpen: (open: boolean) => void;
   setIsFindOpen: (open: boolean) => void;
@@ -43,6 +59,13 @@ interface DocumentContextValue {
   setIsSymbolsOpen: (open: boolean) => void;
   setIsWordCountOpen: (open: boolean) => void;
   setIsShortcutsOpen: (open: boolean) => void;
+  setIsStylesOpen: (open: boolean) => void;
+  setIsReferencesOpen: (open: boolean) => void;
+  setIsProofingOpen: (open: boolean) => void;
+  setIsAccessibilityOpen: (open: boolean) => void;
+  setIsDrawingOpen: (open: boolean) => void;
+  setIsImageOptionsOpen: (open: boolean) => void;
+  setIsSnippetsOpen: (open: boolean) => void;
   setZoom: (zoom: number) => void;
   setShowRuler: (show: boolean) => void;
   setShowOutline: (show: boolean) => void;
@@ -63,11 +86,14 @@ const DocumentContext = createContext<DocumentContextValue | null>(null);
 export const DocumentProvider = ({ initialDocument, children }: PropsWithChildren<{ initialDocument: LocalDocument }>) => {
   const [document, setDocument] = useState<LocalDocument>(initialDocument);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
+  const [isOffline, setIsOffline] = useState(false);
+  const [isSuggesting, setIsSuggestingState] = useState(false);
   const [leftMargin, setLeftMarginState] = useState(initialDocument.leftMargin);
   const [rightMargin, setRightMarginState] = useState(initialDocument.rightMargin);
   const [versions, setVersions] = useState<DocumentVersionSummary[]>([]);
-  const [pageSettings, setPageSettings] = useState<PageSettings>(DEFAULT_PAGE_SETTINGS);
+  const [pageSettings, setPageSettings] = useState<PageSettings>(() => mergePageSettings(initialDocument.pageSettings));
   const [zoom, setZoom] = useState(100);
+  const [totalPages, setTotalPages] = useState(1);
   const [showRuler, setShowRuler] = useState(true);
   const [showOutline, setShowOutline] = useState(false);
   const [showFormattingMarks, setShowFormattingMarks] = useState(false);
@@ -78,37 +104,75 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
   const [isSymbolsOpen, setIsSymbolsOpen] = useState(false);
   const [isWordCountOpen, setIsWordCountOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [isStylesOpen, setIsStylesOpen] = useState(false);
+  const [isReferencesOpen, setIsReferencesOpen] = useState(false);
+  const [isProofingOpen, setIsProofingOpen] = useState(false);
+  const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false);
+  const [isDrawingOpen, setIsDrawingOpen] = useState(false);
+  const [isImageOptionsOpen, setIsImageOptionsOpen] = useState(false);
+  const [isSnippetsOpen, setIsSnippetsOpen] = useState(false);
 
   const pendingPatchRef = useRef<DocumentPatch>({});
-  const dirtyForVersionRef = useRef<{ title: string; content: string; message?: string } | null>(null);
+  const dirtyForVersionRef = useRef<{ title: string; content: string; leftMargin: number; rightMargin: number; message?: string } | null>(
+    null,
+  );
   const isRecordingVersionRef = useRef(false);
   const storageKey = `slate:page-settings:${initialDocument.id}`;
 
+  // Hydrate page settings from localStorage if DB page_settings column is empty/pre-migration.
   useEffect(() => {
+    const dbHasSettings = initialDocument.pageSettings && Object.keys(initialDocument.pageSettings).length > 0;
+    if (dbHasSettings) return;
     try {
       const raw = window.localStorage.getItem(storageKey);
       if (raw) {
-        setPageSettings({ ...DEFAULT_PAGE_SETTINGS, ...(JSON.parse(raw) as Partial<PageSettings>) });
+        setPageSettings(mergePageSettings(JSON.parse(raw) as Partial<PageSettings>));
       }
     } catch {
       // Ignore storage read errors.
     }
-  }, [storageKey]);
+  }, [initialDocument.pageSettings, storageKey]);
 
-  const updatePageSettings = useCallback(
-    (patch: Partial<PageSettings>) => {
-      setPageSettings((prev) => {
-        const next = { ...prev, ...patch };
+  const setIsSuggesting = useCallback((enabled: boolean) => {
+    setIsSuggestingState(enabled);
+    const editor = useEditorStore.getState().editor;
+    if (editor) {
+      editor.commands.setSuggestingMode(enabled);
+    }
+  }, []);
+
+  // Track connectivity & auto-flush IndexedDB offline queue on reconnect.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setIsOffline(!window.navigator.onLine);
+
+    const handleOnline = async () => {
+      setIsOffline(false);
+      const queued = await getOfflinePatch(initialDocument.id);
+      if (queued) {
         try {
-          window.localStorage.setItem(storageKey, JSON.stringify(next));
+          const updated = await updateDocument(initialDocument.id, queued.patch);
+          setDocument(updated);
+          await clearOfflinePatch(initialDocument.id);
+          setSaveStatus('saved');
+          toast.success('Back online — synced your offline changes.');
         } catch {
-          // Ignore quota errors.
+          setSaveStatus('offline');
         }
-        return next;
-      });
-    },
-    [storageKey],
-  );
+      }
+    };
+    const handleOffline = () => {
+      setIsOffline(true);
+      setSaveStatus('offline');
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [initialDocument.id]);
 
   // Global keyboard shortcuts for Find & Replace and Shortcuts modal.
   useEffect(() => {
@@ -130,7 +194,7 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       const response = await listVersions(initialDocument.id);
       setVersions(response.versions);
     } catch {
-      // Keep UI quiet on background version refresh failures.
+      // Quiet on background version refresh failures.
     }
   }, [initialDocument.id]);
 
@@ -146,12 +210,12 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
     isRecordingVersionRef.current = true;
 
     try {
-      const editor = useEditorStore.getState().editor;
       const response = await saveVersion(initialDocument.id, {
         title: pending.title,
         content: pending.content,
+        leftMargin: pending.leftMargin,
+        rightMargin: pending.rightMargin,
         message: pending.message,
-        jsonSnapshot: editor ? JSON.stringify(editor.getJSON(), null, 2) : '',
         force: Boolean(pending.message),
       });
       setVersions(response.versions);
@@ -164,7 +228,7 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
 
   const scheduleVersionSnapshot = useDebounce(() => {
     void flushVersionSnapshot();
-  }, 1500);
+  }, AUTO_VERSION_IDLE_MS);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -184,23 +248,47 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       if (patch.content !== undefined) delete pendingPatchRef.current.content;
       if (patch.leftMargin !== undefined) delete pendingPatchRef.current.leftMargin;
       if (patch.rightMargin !== undefined) delete pendingPatchRef.current.rightMargin;
+      if (patch.pageSettings !== undefined) delete pendingPatchRef.current.pageSettings;
 
       setSaveStatus('saving');
       try {
         const updated = await updateDocument(initialDocument.id, patch);
+        await clearOfflinePatch(initialDocument.id);
         setDocument(updated);
         setSaveStatus('saved');
+        setIsOffline(false);
+
+        // Keep Option B title slug in sync in the URL bar without reloading the editor.
+        if (patch.title !== undefined && updated.publicId && typeof window !== 'undefined') {
+          const nextPath = getDocumentPath(updated);
+          if (window.location.pathname !== nextPath) {
+            window.history.replaceState(null, '', nextPath);
+          }
+        }
 
         const marginOnly =
-          patch.title === undefined && patch.content === undefined && (patch.leftMargin !== undefined || patch.rightMargin !== undefined);
+          patch.title === undefined &&
+          patch.content === undefined &&
+          patch.pageSettings === undefined &&
+          (patch.leftMargin !== undefined || patch.rightMargin !== undefined);
 
-        dirtyForVersionRef.current = {
-          title: updated.title,
-          content: updated.content,
-          message: marginOnly ? `Changed page margins (L: ${updated.leftMargin}px, R: ${updated.rightMargin}px)` : undefined,
-        };
-        scheduleVersionSnapshot();
+        if (patch.title !== undefined || patch.content !== undefined || marginOnly) {
+          dirtyForVersionRef.current = {
+            title: updated.title,
+            content: updated.content,
+            leftMargin: updated.leftMargin,
+            rightMargin: updated.rightMargin,
+            message: marginOnly ? `Changed page margins (L: ${updated.leftMargin}px, R: ${updated.rightMargin}px)` : undefined,
+          };
+          scheduleVersionSnapshot();
+        }
       } catch (error) {
+        if (typeof window !== 'undefined' && !window.navigator.onLine) {
+          await saveOfflinePatch(initialDocument.id, patch as Record<string, unknown>);
+          setIsOffline(true);
+          setSaveStatus('offline');
+          return;
+        }
         setSaveStatus('error');
         toast.error(error instanceof Error ? error.message : 'Failed to save document.');
       }
@@ -219,10 +307,26 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
   const scheduleSave = useCallback(
     (patch: DocumentPatch) => {
       pendingPatchRef.current = { ...pendingPatchRef.current, ...patch };
-      setSaveStatus('saving');
+      setSaveStatus(isOffline ? 'offline' : 'saving');
       flushPendingPatch();
     },
-    [flushPendingPatch],
+    [flushPendingPatch, isOffline],
+  );
+
+  const updatePageSettings = useCallback(
+    (patch: Partial<PageSettings>) => {
+      setPageSettings((prev) => {
+        const next = mergePageSettings({ ...prev, ...patch });
+        try {
+          window.localStorage.setItem(storageKey, JSON.stringify(next));
+        } catch {
+          // Ignore quota errors.
+        }
+        scheduleSave({ pageSettings: next });
+        return next;
+      });
+    },
+    [scheduleSave, storageKey],
   );
 
   const openHistory = useCallback(() => {
@@ -242,6 +346,8 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
     pendingPatchRef.current = {};
     dirtyForVersionRef.current = null;
     setDocument(doc);
+    setLeftMarginState(doc.leftMargin);
+    setRightMarginState(doc.rightMargin);
     setVersions(nextVersions);
     setSaveStatus('saved');
 
@@ -276,11 +382,16 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
     () => ({
       document,
       saveStatus,
+      isOffline,
+      isSuggesting,
+      setIsSuggesting,
       leftMargin,
       rightMargin,
       versions,
       pageSettings,
       zoom,
+      totalPages,
+      setTotalPages,
       showRuler,
       showOutline,
       showFormattingMarks,
@@ -291,6 +402,13 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       isSymbolsOpen,
       isWordCountOpen,
       isShortcutsOpen,
+      isStylesOpen,
+      isReferencesOpen,
+      isProofingOpen,
+      isAccessibilityOpen,
+      isDrawingOpen,
+      isImageOptionsOpen,
+      isSnippetsOpen,
       openHistory,
       setIsHistoryOpen,
       setIsFindOpen,
@@ -298,6 +416,13 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       setIsSymbolsOpen,
       setIsWordCountOpen,
       setIsShortcutsOpen,
+      setIsStylesOpen,
+      setIsReferencesOpen,
+      setIsProofingOpen,
+      setIsAccessibilityOpen,
+      setIsDrawingOpen,
+      setIsImageOptionsOpen,
+      setIsSnippetsOpen,
       setZoom,
       setShowRuler,
       setShowOutline,
@@ -315,11 +440,15 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
     [
       document,
       saveStatus,
+      isOffline,
+      isSuggesting,
+      setIsSuggesting,
       leftMargin,
       rightMargin,
       versions,
       pageSettings,
       zoom,
+      totalPages,
       showRuler,
       showOutline,
       showFormattingMarks,
@@ -330,6 +459,13 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       isSymbolsOpen,
       isWordCountOpen,
       isShortcutsOpen,
+      isStylesOpen,
+      isReferencesOpen,
+      isProofingOpen,
+      isAccessibilityOpen,
+      isDrawingOpen,
+      isImageOptionsOpen,
+      isSnippetsOpen,
       openHistory,
       updatePageSettings,
       setTitleLocal,

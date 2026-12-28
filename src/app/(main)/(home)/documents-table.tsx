@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { FileCode2Icon, FileJsonIcon, FileTextIcon, LayoutGridIcon, ListIcon } from 'lucide-react';
+import { FileCode2Icon, FileJsonIcon, FileTextIcon, FolderIcon, LayoutGridIcon, ListIcon, StarIcon, Trash2Icon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { SiGoogledocs } from 'react-icons/si';
@@ -7,13 +7,16 @@ import { SiGoogledocs } from 'react-icons/si';
 import { FullscreenLoader } from '@/components/fullscreen-loader';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { getDocumentPath } from '@/lib/document-url';
+import { FREE_PLAN_MONTHLY_LIMIT } from '@/lib/plans';
 import { cn } from '@/lib/utils';
 import type { DocumentSummary } from '@/types/document';
 
 import { DocumentMenu } from './document-menu';
-import { DocumentRow } from './document-row';
+import { DocumentRow, ExpiryBadge } from './document-row';
 
 export type DocumentsTableStatus = 'loading' | 'loadingMore' | 'canLoadMore' | 'exhausted';
+export type WorkspaceView = 'all' | 'starred' | 'trash';
 type SortOption = 'updated' | 'title-asc' | 'title-desc' | 'created';
 
 interface DocumentsTableProps {
@@ -21,9 +24,24 @@ interface DocumentsTableProps {
   loadMore: () => void;
   status: DocumentsTableStatus;
   onChanged: () => void;
+  monthlyCreatedCount: number;
+  activeView: WorkspaceView;
+  onViewChange: (view: WorkspaceView) => void;
+  activeFolder: string;
+  onFolderChange: (folder: string) => void;
 }
 
-export const DocumentsTable = ({ documents, loadMore, status, onChanged }: DocumentsTableProps) => {
+export const DocumentsTable = ({
+  documents,
+  loadMore,
+  status,
+  onChanged,
+  monthlyCreatedCount,
+  activeView,
+  onViewChange,
+  activeFolder,
+  onFolderChange,
+}: DocumentsTableProps) => {
   const router = useRouter();
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [sortBy, setSortBy] = useState<SortOption>('updated');
@@ -37,17 +55,99 @@ export const DocumentsTable = ({ documents, loadMore, status, onChanged }: Docum
     return copy;
   }, [documents, sortBy]);
 
+  const folders = useMemo(() => {
+    const set = new Set<string>();
+    for (const doc of documents) {
+      if (doc.folder) set.add(doc.folder);
+    }
+    if (activeFolder) set.add(activeFolder);
+    return [...set].sort();
+  }, [documents, activeFolder]);
+
+  const atLimit = monthlyCreatedCount >= FREE_PLAN_MONTHLY_LIMIT;
+
   return (
     <div className="mx-auto flex max-w-screen-xl flex-col gap-5 px-6 py-6 sm:px-12 md:px-16">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-slate-700">Recent documents</h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center rounded-md border bg-white p-0.5 dark:bg-slate-900">
+            <button
+              type="button"
+              onClick={() => {
+                onViewChange('all');
+                onFolderChange('');
+              }}
+              className={cn(
+                'rounded px-2.5 py-1 text-xs font-medium transition',
+                activeView === 'all' && !activeFolder
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300',
+              )}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onViewChange('starred');
+                onFolderChange('');
+              }}
+              className={cn(
+                'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition',
+                activeView === 'starred' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300',
+              )}
+            >
+              <StarIcon className="size-3" /> Starred
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onViewChange('trash');
+                onFolderChange('');
+              }}
+              className={cn(
+                'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition',
+                activeView === 'trash' ? 'bg-rose-600 text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300',
+              )}
+            >
+              <Trash2Icon className="size-3" /> Trash
+            </button>
+          </div>
+
+          {folders.map((folder) => (
+            <button
+              key={folder}
+              type="button"
+              onClick={() => {
+                onViewChange('all');
+                onFolderChange(activeFolder === folder ? '' : folder);
+              }}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
+                activeFolder === folder ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'bg-white text-slate-600 hover:bg-slate-50',
+              )}
+            >
+              <FolderIcon className="size-3" />
+              {folder}
+            </button>
+          ))}
+
+          <span
+            className={cn(
+              'rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+              atLimit ? 'bg-rose-100 text-rose-700' : 'bg-indigo-50 text-indigo-700',
+            )}
+          >
+            Free · {monthlyCreatedCount} / {FREE_PLAN_MONTHLY_LIMIT} docs this month
+          </span>
+        </div>
 
         <div className="flex items-center gap-2">
           <select
             aria-label="Sort documents"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
-            className="h-8 rounded-md border bg-white px-2 text-xs text-slate-700"
+            className="h-8 rounded-md border bg-white px-2 text-xs text-slate-700 dark:bg-slate-900 dark:text-slate-200"
           >
             <option value="updated">Last updated</option>
             <option value="created">Date created</option>
@@ -55,7 +155,7 @@ export const DocumentsTable = ({ documents, loadMore, status, onChanged }: Docum
             <option value="title-desc">Name (Z–A)</option>
           </select>
 
-          <div className="flex items-center rounded-md border bg-white p-0.5">
+          <div className="flex items-center rounded-md border bg-white p-0.5 dark:bg-slate-900">
             <button
               type="button"
               aria-label="List view"
@@ -88,6 +188,7 @@ export const DocumentsTable = ({ documents, loadMore, status, onChanged }: Docum
                 <TableHead>&nbsp;</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead className="hidden md:table-cell">Storage</TableHead>
+                <TableHead>Expires</TableHead>
                 <TableHead className="hidden md:table-cell">Updated</TableHead>
                 <TableHead className="text-right">&nbsp;</TableHead>
               </TableRow>
@@ -96,15 +197,19 @@ export const DocumentsTable = ({ documents, loadMore, status, onChanged }: Docum
             {sortedDocuments.length === 0 ? (
               <TableBody>
                 <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
-                    No documents found.
+                  <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
+                    {activeView === 'trash'
+                      ? 'Trash is empty.'
+                      : activeView === 'starred'
+                        ? 'No starred documents yet.'
+                        : 'No documents found.'}
                   </TableCell>
                 </TableRow>
               </TableBody>
             ) : (
               <TableBody>
                 {sortedDocuments.map((document) => (
-                  <DocumentRow key={document.id} document={document} onChanged={onChanged} />
+                  <DocumentRow key={document.id} document={document} onChanged={onChanged} isTrashedView={activeView === 'trash'} />
                 ))}
               </TableBody>
             )}
@@ -126,8 +231,8 @@ export const DocumentsTable = ({ documents, loadMore, status, onChanged }: Docum
             {sortedDocuments.map((doc) => (
               <div
                 key={doc.id}
-                onClick={() => router.push(`/documents/${doc.id}`)}
-                className="group flex cursor-pointer flex-col justify-between rounded-lg border bg-white p-4 transition hover:border-indigo-400 hover:shadow-sm"
+                onClick={() => activeView !== 'trash' && router.push(getDocumentPath(doc))}
+                className="group flex cursor-pointer flex-col justify-between rounded-lg border bg-white p-4 transition hover:border-indigo-400 hover:shadow-sm dark:bg-slate-900"
               >
                 <div className="mb-4 flex items-center justify-between">
                   {doc.kind === 'json' ? (
@@ -143,14 +248,20 @@ export const DocumentsTable = ({ documents, loadMore, status, onChanged }: Docum
                   <DocumentMenu
                     documentId={doc.id}
                     title={doc.title}
-                    onNewTab={() => window.open(`/documents/${doc.id}`, '_blank', 'noopener,noreferrer')}
+                    isStarred={doc.isStarred}
+                    folder={doc.folder}
+                    isTrashed={activeView === 'trash'}
+                    onNewTab={() => window.open(getDocumentPath(doc), '_blank', 'noopener,noreferrer')}
                     onChanged={onChanged}
                   />
                 </div>
 
-                <div>
-                  <p className="truncate text-sm font-semibold text-slate-900">{doc.title}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Updated {format(new Date(doc.updatedAt), 'MMM dd, yyyy')}</p>
+                <div className="space-y-1.5">
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{doc.title}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-xs text-muted-foreground">{format(new Date(doc.updatedAt), 'MMM dd, yyyy')}</span>
+                    <ExpiryBadge createdAt={doc.createdAt} expiresAt={doc.expiresAt} />
+                  </div>
                 </div>
               </div>
             ))}

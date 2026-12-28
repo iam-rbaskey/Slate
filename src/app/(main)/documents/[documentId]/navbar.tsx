@@ -1,9 +1,13 @@
 'use client';
 
 import {
+  BarChart3Icon,
   BoldIcon,
+  BookOpenIcon,
+  BookmarkPlusIcon,
   CalendarIcon,
   CheckIcon,
+  ChevronRightSquareIcon,
   ClipboardIcon,
   Code2Icon,
   CopyIcon,
@@ -16,21 +20,31 @@ import {
   FileTextIcon,
   GlobeIcon,
   HistoryIcon,
+  ImageIcon,
   ItalicIcon,
   KeyboardIcon,
   ListTreeIcon,
+  MoonIcon,
   OmegaIcon,
+  PaletteIcon,
+  PenLineIcon,
+  PencilRulerIcon,
   PrinterIcon,
   Redo2Icon,
   RemoveFormattingIcon,
   ScissorsIcon,
   SearchIcon,
   Settings2Icon,
+  ShieldCheckIcon,
+  SigmaIcon,
+  SparklesIcon,
+  SplitSquareVerticalIcon,
   StrikethroughIcon,
   SubscriptIcon,
   SuperscriptIcon,
   TextIcon,
   Trash2Icon,
+  TypeIcon,
   UnderlineIcon,
   Undo2Icon,
   UploadIcon,
@@ -42,6 +56,7 @@ import { useRef, useState } from 'react';
 import { BsFilePdf } from 'react-icons/bs';
 import { toast } from 'sonner';
 
+import { toggleTheme } from '@/components/app-bootstrap';
 import { InsertCodeDialog } from '@/components/insert-code-dialog';
 import { RemoveDialog } from '@/components/remove-dialog';
 import { RenameDialog } from '@/components/rename-dialog';
@@ -59,9 +74,11 @@ import {
   MenubarTrigger,
 } from '@/components/ui/menubar';
 import { ACCEPTED_IMPORT_EXTENSIONS } from '@/lib/code-languages';
-import { createDocument } from '@/lib/documents-api';
+import { getDocumentPath } from '@/lib/document-url';
+import { createCustomTemplate, createDocument } from '@/lib/documents-api';
+import { exportHtmlToDocx, exportHtmlToOdt, importDocxFile } from '@/lib/docx-io';
 import { htmlToRtf } from '@/lib/exporters';
-import { htmlToMarkdown, isTiptapDocJson, parseImportedFile } from '@/lib/importers';
+import { htmlToMarkdown, parseImportedFile } from '@/lib/importers';
 import { type TextCaseMode, transformTextCase } from '@/lib/text-case';
 import { useEditorStore } from '@/store/use-editor-store';
 import { COVER_PAGES } from '@/types/page-settings';
@@ -236,14 +253,27 @@ export const Navbar = () => {
   const editor = useEditorStore((state) => state.editor);
   const {
     document: data,
+    leftMargin,
+    rightMargin,
+    pageSettings,
+    updatePageSettings,
     setTitleLocal,
     versions,
     openHistory,
+    isSuggesting,
+    setIsSuggesting,
     setIsFindOpen,
     setIsPageSetupOpen,
     setIsSymbolsOpen,
     setIsWordCountOpen,
     setIsShortcutsOpen,
+    setIsStylesOpen,
+    setIsReferencesOpen,
+    setIsProofingOpen,
+    setIsAccessibilityOpen,
+    setIsDrawingOpen,
+    setIsImageOptionsOpen,
+    setIsSnippetsOpen,
     showRuler,
     setShowRuler,
     showOutline,
@@ -259,7 +289,7 @@ export const Navbar = () => {
 
   const onNewDocument = () => {
     createDocument({ title: 'Untitled Document', initialContent: '' })
-      .then((doc) => router.push(`/documents/${doc.id}`))
+      .then((doc) => router.push(getDocumentPath(doc)))
       .catch((error) => toast.error(error instanceof Error ? error.message : 'Something went wrong!'));
   };
 
@@ -273,7 +303,7 @@ export const Navbar = () => {
     })
       .then((doc) => {
         toast.success('Created a copy.');
-        router.push(`/documents/${doc.id}`);
+        router.push(getDocumentPath(doc));
       })
       .catch((error) => toast.error(error instanceof Error ? error.message : 'Failed to duplicate document.'));
   };
@@ -283,30 +313,28 @@ export const Navbar = () => {
     if (!file) return;
 
     try {
+      if (file.name.toLowerCase().endsWith('.docx')) {
+        const imported = await importDocxFile(file);
+        const created = await createDocument({ title: imported.title, initialContent: imported.html, kind: 'doc' });
+        if (imported.warnings.length > 0) toast.warning(imported.warnings[0]);
+        else toast.success(`Imported ${imported.title}.docx`);
+        router.push(getDocumentPath(created));
+        return;
+      }
+
       const rawText = await file.text();
       const parsed = parseImportedFile(file.name, rawText);
-      let jsonSnapshot = '';
-
-      if (parsed.kind === 'json') {
-        try {
-          const obj: unknown = JSON.parse(rawText);
-          if (isTiptapDocJson(obj)) jsonSnapshot = JSON.stringify(obj, null, 2);
-        } catch {
-          // warning already attached
-        }
-      }
 
       const created = await createDocument({
         title: parsed.title,
         initialContent: parsed.contentHtml,
         kind: parsed.kind,
         language: parsed.language,
-        jsonSnapshot,
       });
 
       if (parsed.warning) toast.warning(parsed.warning);
       else toast.success(`Imported ${parsed.title}`);
-      router.push(`/documents/${created.id}`);
+      router.push(getDocumentPath(created));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to import file.');
     } finally {
@@ -314,37 +342,24 @@ export const Navbar = () => {
     }
   };
 
-  const insertTableOfContents = () => {
+  const handleSaveAsTemplate = async () => {
     if (!editor) return;
-    const headings: { level: number; text: string }[] = [];
-    editor.state.doc.descendants((node) => {
-      if (node.type.name === 'heading' && node.textContent.trim()) {
-        headings.push({ level: (node.attrs.level as number) || 1, text: node.textContent.trim() });
-      }
-    });
-
-    if (headings.length === 0) {
-      toast.info('Add headings (H1–H6) first to generate a Table of Contents.');
-      return;
+    try {
+      await createCustomTemplate({ title: `${data.title} Template`, content: editor.getHTML(), kind: data.kind });
+      toast.success('Saved to My Templates on the home page.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to save template.');
     }
-
-    const items = headings.map((h) => `<li><p>${'  '.repeat(h.level - 1)}${h.text}</p></li>`).join('');
-    editor.chain().focus().insertContent(`<h2>Table of Contents</h2><ul>${items}</ul><hr />`).run();
   };
 
   const insertFootnote = () => {
     if (!editor) return;
-    const existingCount = (editor.getHTML().match(/<sup>\[\d+\]<\/sup>/g) ?? []).length;
-    const num = existingCount + 1;
-    editor
-      .chain()
-      .focus()
-      .insertContent(`<sup>[${num}]</sup>`)
-      .insertContentAt(
-        editor.state.doc.content.size,
-        `<p><span style="font-size: 12px; color: #64748b">[${num}] Footnote text here.</span></p>`,
-      )
-      .run();
+    const noteId = `fn-${Date.now()}`;
+    editor.chain().focus().insertFootnoteRef(noteId).run();
+    updatePageSettings({ footnotes: [...pageSettings.footnotes, { id: noteId, text: '' }] });
+    setTimeout(() => {
+      document.getElementById(`note-${noteId}`)?.focus();
+    }, 80);
   };
 
   const onDownload = (blob: Blob, fileName: string) => {
@@ -360,7 +375,7 @@ export const Navbar = () => {
 
   return (
     <>
-      <input ref={fileInputRef} type="file" accept={ACCEPTED_IMPORT_EXTENSIONS} onChange={handleImportFile} className="hidden" />
+      <input ref={fileInputRef} type="file" accept={`${ACCEPTED_IMPORT_EXTENSIONS},.docx`} onChange={handleImportFile} className="hidden" />
 
       <nav className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-2">
@@ -374,7 +389,7 @@ export const Navbar = () => {
             <div className="flex">
               <Menubar className="h-auto border-none bg-transparent p-0 shadow-none">
                 <MenubarMenu>
-                  <MenubarTrigger className="h-auto rounded-sm px-[7px] py-0.5 text-sm font-normal hover:bg-muted">File</MenubarTrigger>
+                  <MenubarTrigger className="h-auto rounded-sm px-2 py-1 text-[15.5px] font-normal hover:bg-muted">File</MenubarTrigger>
                   <MenubarContent className="print:hidden">
                     <MenubarSub>
                       <MenubarSubTrigger>
@@ -382,12 +397,34 @@ export const Navbar = () => {
                       </MenubarSubTrigger>
                       <MenubarSubContent>
                         <MenubarItem
+                          onClick={async () => {
+                            if (!editor) return;
+                            try {
+                              const blob = await exportHtmlToDocx(editor.getHTML(), data.title, { leftMargin, rightMargin, pageSettings });
+                              onDownload(blob, `${baseName}.docx`);
+                            } catch {
+                              toast.error('Failed to export .docx file.');
+                            }
+                          }}
+                        >
+                          <FileTextIcon className="mr-2 size-4 text-blue-600" /> Microsoft Word (.docx)
+                        </MenubarItem>
+                        <MenubarItem
+                          onClick={async () => {
+                            if (!editor) return;
+                            const blob = await exportHtmlToOdt(editor.getHTML(), data.title);
+                            onDownload(blob, `${baseName}.odt`);
+                          }}
+                        >
+                          <FileTextIcon className="mr-2 size-4" /> OpenDocument (.odt)
+                        </MenubarItem>
+                        <MenubarItem
                           onClick={() =>
                             editor &&
                             onDownload(new Blob([htmlToRtf(editor.getHTML(), data.title)], { type: 'application/rtf' }), `${baseName}.rtf`)
                           }
                         >
-                          <FileTextIcon className="mr-2 size-4" /> Word / RTF (.rtf)
+                          <FileTextIcon className="mr-2 size-4" /> Rich Text (.rtf)
                         </MenubarItem>
                         <MenubarItem onClick={() => window.print()}>
                           <BsFilePdf className="mr-2 size-4" /> PDF
@@ -432,6 +469,9 @@ export const Navbar = () => {
                     <MenubarItem onClick={onDuplicateDocument}>
                       <CopyIcon className="mr-2 size-4" /> Make a Copy
                     </MenubarItem>
+                    <MenubarItem onClick={() => void handleSaveAsTemplate()}>
+                      <BookmarkPlusIcon className="mr-2 size-4" /> Save as Template
+                    </MenubarItem>
 
                     <MenubarSeparator />
 
@@ -464,14 +504,14 @@ export const Navbar = () => {
                 </MenubarMenu>
 
                 <MenubarMenu>
-                  <MenubarTrigger className="h-auto rounded-sm px-[7px] py-0.5 text-sm font-normal hover:bg-muted">Edit</MenubarTrigger>
+                  <MenubarTrigger className="h-auto rounded-sm px-2 py-1 text-[15.5px] font-normal hover:bg-muted">Edit</MenubarTrigger>
                   <MenubarContent>
                     <EditMenuItems onFind={() => setIsFindOpen(true)} />
                   </MenubarContent>
                 </MenubarMenu>
 
                 <MenubarMenu>
-                  <MenubarTrigger className="h-auto rounded-sm px-[7px] py-0.5 text-sm font-normal hover:bg-muted">View</MenubarTrigger>
+                  <MenubarTrigger className="h-auto rounded-sm px-2 py-1 text-[15.5px] font-normal hover:bg-muted">View</MenubarTrigger>
                   <MenubarContent>
                     <MenubarItem onClick={() => setShowOutline(!showOutline)}>
                       <span className="mr-2 inline-flex size-4 items-center justify-center">
@@ -497,6 +537,12 @@ export const Navbar = () => {
                       </span>
                       Focus Mode
                     </MenubarItem>
+                    <MenubarItem onClick={() => updatePageSettings({ darkPageCanvas: !pageSettings.darkPageCanvas })}>
+                      <MoonIcon className="mr-2 size-4" /> {pageSettings.darkPageCanvas ? 'Light Page Canvas' : 'Dark Page Canvas'}
+                    </MenubarItem>
+                    <MenubarItem onClick={() => toggleTheme()}>
+                      <MoonIcon className="mr-2 size-4" /> Toggle Dark UI Theme
+                    </MenubarItem>
 
                     <MenubarSeparator />
 
@@ -514,7 +560,7 @@ export const Navbar = () => {
                 </MenubarMenu>
 
                 <MenubarMenu>
-                  <MenubarTrigger className="h-auto rounded-sm px-[7px] py-0.5 text-sm font-normal hover:bg-muted">Insert</MenubarTrigger>
+                  <MenubarTrigger className="h-auto rounded-sm px-2 py-1 text-[15.5px] font-normal hover:bg-muted">Insert</MenubarTrigger>
                   <MenubarContent>
                     <MenubarSub>
                       <MenubarSubTrigger>Table</MenubarSubTrigger>
@@ -541,12 +587,90 @@ export const Navbar = () => {
                     <MenubarItem onClick={() => editor?.commands.insertPageBreak()}>
                       <FilePlus2Icon className="mr-2 size-4" /> Page Break <MenubarShortcut>⌘↵</MenubarShortcut>
                     </MenubarItem>
-                    <MenubarItem onClick={insertTableOfContents}>
-                      <ListTreeIcon className="mr-2 size-4" /> Table of Contents
+                    <MenubarSub>
+                      <MenubarSubTrigger>
+                        <SplitSquareVerticalIcon className="mr-2 size-4" /> Section Break
+                      </MenubarSubTrigger>
+                      <MenubarSubContent>
+                        <MenubarItem onClick={() => editor?.commands.insertSectionBreak({ orientation: 'portrait', columns: 1 })}>
+                          Portrait (1 column)
+                        </MenubarItem>
+                        <MenubarItem onClick={() => editor?.commands.insertSectionBreak({ orientation: 'landscape', columns: 1 })}>
+                          Landscape (1 column)
+                        </MenubarItem>
+                        <MenubarItem onClick={() => editor?.commands.insertSectionBreak({ orientation: 'portrait', columns: 2 })}>
+                          Two columns
+                        </MenubarItem>
+                      </MenubarSubContent>
+                    </MenubarSub>
+                    <MenubarItem onClick={() => editor?.commands.insertTableOfContents()}>
+                      <ListTreeIcon className="mr-2 size-4" /> Live Table of Contents
                     </MenubarItem>
-                    <MenubarItem onClick={insertFootnote}>Footnote</MenubarItem>
+                    <MenubarItem onClick={insertFootnote}>Footnote / Endnote</MenubarItem>
+                    <MenubarSub>
+                      <MenubarSubTrigger>
+                        <SigmaIcon className="mr-2 size-4" /> Math Equation
+                      </MenubarSubTrigger>
+                      <MenubarSubContent>
+                        <MenubarItem onClick={() => editor?.commands.insertMathInline()}>Inline equation</MenubarItem>
+                        <MenubarItem onClick={() => editor?.commands.insertMathBlock()}>Block equation</MenubarItem>
+                      </MenubarSubContent>
+                    </MenubarSub>
+                    <MenubarSub>
+                      <MenubarSubTrigger>
+                        <BarChart3Icon className="mr-2 size-4" /> Chart
+                      </MenubarSubTrigger>
+                      <MenubarSubContent>
+                        <MenubarItem onClick={() => editor?.commands.insertChart('bar')}>Bar chart</MenubarItem>
+                        <MenubarItem onClick={() => editor?.commands.insertChart('line')}>Line chart</MenubarItem>
+                        <MenubarItem onClick={() => editor?.commands.insertChart('pie')}>Pie chart</MenubarItem>
+                      </MenubarSubContent>
+                    </MenubarSub>
+                    <MenubarItem onClick={() => setIsDrawingOpen(true)}>
+                      <PencilRulerIcon className="mr-2 size-4" /> Drawing Canvas
+                    </MenubarItem>
+                    <MenubarItem onClick={() => editor?.commands.insertTextBox('inline')}>
+                      <TypeIcon className="mr-2 size-4" /> Text Box
+                    </MenubarItem>
+                    <MenubarItem onClick={() => editor?.commands.insertToggleSection('Click to expand section')}>
+                      <ChevronRightSquareIcon className="mr-2 size-4" /> Collapsible Toggle
+                    </MenubarItem>
+                    <MenubarItem onClick={() => editor?.commands.insertToggleHeading(2, 'Collapsible heading')}>
+                      <ChevronRightSquareIcon className="mr-2 size-4" /> Toggle Heading
+                    </MenubarItem>
+                    <MenubarSub>
+                      <MenubarSubTrigger>Callout</MenubarSubTrigger>
+                      <MenubarSubContent>
+                        <MenubarItem onClick={() => editor?.commands.insertCallout('tip')}>💡 Tip</MenubarItem>
+                        <MenubarItem onClick={() => editor?.commands.insertCallout('info')}>ℹ️ Info</MenubarItem>
+                        <MenubarItem onClick={() => editor?.commands.insertCallout('warning')}>⚠️ Warning</MenubarItem>
+                        <MenubarItem onClick={() => editor?.commands.insertCallout('success')}>✅ Success</MenubarItem>
+                        <MenubarItem onClick={() => editor?.commands.insertCallout('note')}>📝 Note</MenubarItem>
+                      </MenubarSubContent>
+                    </MenubarSub>
+                    <MenubarSub>
+                      <MenubarSubTrigger>Side-by-Side Columns</MenubarSubTrigger>
+                      <MenubarSubContent>
+                        <MenubarItem onClick={() => editor?.commands.insertColumns(2)}>2 Columns</MenubarItem>
+                        <MenubarItem onClick={() => editor?.commands.insertColumns(3)}>3 Columns</MenubarItem>
+                      </MenubarSubContent>
+                    </MenubarSub>
+                    <MenubarItem
+                      onClick={() => {
+                        const url = window.prompt('Paste an https:// URL (YouTube, Loom, Figma, Maps, or webpage):');
+                        if (url) editor?.commands.insertEmbed(url);
+                      }}
+                    >
+                      <GlobeIcon className="mr-2 size-4" /> Web Embed / Bookmark
+                    </MenubarItem>
+                    <MenubarItem onClick={() => setIsSnippetsOpen(true)}>
+                      <BookmarkPlusIcon className="mr-2 size-4" /> Reusable Snippet
+                    </MenubarItem>
+                    <MenubarItem onClick={() => setIsImageOptionsOpen(true)}>
+                      <ImageIcon className="mr-2 size-4" /> Image Options (Crop / Alt / Wrap)
+                    </MenubarItem>
                     <MenubarItem onClick={() => setIsSymbolsOpen(true)}>
-                      <OmegaIcon className="mr-2 size-4" /> Special Characters & Emoji
+                      <OmegaIcon className="mr-2 size-4" /> Special Characters &amp; Emoji
                     </MenubarItem>
                     <MenubarItem
                       onClick={() =>
@@ -568,16 +692,74 @@ export const Navbar = () => {
                 </MenubarMenu>
 
                 <MenubarMenu>
-                  <MenubarTrigger className="h-auto rounded-sm px-[7px] py-0.5 text-sm font-normal hover:bg-muted">Format</MenubarTrigger>
+                  <MenubarTrigger className="h-auto rounded-sm px-2 py-1 text-[15.5px] font-normal hover:bg-muted">Format</MenubarTrigger>
                   <MenubarContent>
+                    <MenubarItem onClick={() => setIsStylesOpen(true)}>
+                      <PaletteIcon className="mr-2 size-4" /> Document Style Gallery
+                    </MenubarItem>
+                    <MenubarSub>
+                      <MenubarSubTrigger>Advanced Lists</MenubarSubTrigger>
+                      <MenubarSubContent>
+                        <MenubarItem
+                          onClick={() => editor?.chain().focus().toggleOrderedList().setListStyleType('orderedList', 'decimal').run()}
+                        >
+                          Numbered (1, 2, 3)
+                        </MenubarItem>
+                        <MenubarItem
+                          onClick={() => editor?.chain().focus().toggleOrderedList().setListStyleType('orderedList', 'lower-alpha').run()}
+                        >
+                          Letters (a, b, c)
+                        </MenubarItem>
+                        <MenubarItem
+                          onClick={() => editor?.chain().focus().toggleOrderedList().setListStyleType('orderedList', 'upper-roman').run()}
+                        >
+                          Roman (I, II, III)
+                        </MenubarItem>
+                        <MenubarItem
+                          onClick={() => editor?.chain().focus().toggleOrderedList().setListStyleType('orderedList', 'legal').run()}
+                        >
+                          Multi-level Legal (1.1.1)
+                        </MenubarItem>
+                        <MenubarSeparator />
+                        <MenubarItem
+                          onClick={() => editor?.chain().focus().toggleBulletList().setListStyleType('bulletList', 'dash').run()}
+                        >
+                          Dash bullets (–)
+                        </MenubarItem>
+                        <MenubarItem
+                          onClick={() => editor?.chain().focus().toggleBulletList().setListStyleType('bulletList', 'arrow').run()}
+                        >
+                          Arrow bullets (→)
+                        </MenubarItem>
+                        <MenubarItem
+                          onClick={() => editor?.chain().focus().toggleBulletList().setListStyleType('bulletList', 'check').run()}
+                        >
+                          Check bullets (✓)
+                        </MenubarItem>
+                      </MenubarSubContent>
+                    </MenubarSub>
+                    <MenubarSeparator />
                     <FormatMenuItems />
                   </MenubarContent>
                 </MenubarMenu>
 
                 <MenubarMenu>
-                  <MenubarTrigger className="h-auto rounded-sm px-[7px] py-0.5 text-sm font-normal hover:bg-muted">Tools</MenubarTrigger>
+                  <MenubarTrigger className="h-auto rounded-sm px-2 py-1 text-[15.5px] font-normal hover:bg-muted">Tools</MenubarTrigger>
                   <MenubarContent>
-                    <MenubarItem onClick={() => setIsWordCountOpen(true)}>Word Count & Stats</MenubarItem>
+                    <MenubarItem onClick={() => setIsSuggesting(!isSuggesting)}>
+                      <PenLineIcon className="mr-2 size-4" /> {isSuggesting ? 'Switch to Editing Mode' : 'Suggesting Mode (Track Changes)'}
+                    </MenubarItem>
+                    <MenubarItem onClick={() => setIsProofingOpen(true)}>
+                      <SparklesIcon className="mr-2 size-4" /> Grammar, Thesaurus &amp; Translate
+                    </MenubarItem>
+                    <MenubarItem onClick={() => setIsAccessibilityOpen(true)}>
+                      <ShieldCheckIcon className="mr-2 size-4" /> Accessibility Checker
+                    </MenubarItem>
+                    <MenubarItem onClick={() => setIsReferencesOpen(true)}>
+                      <BookOpenIcon className="mr-2 size-4" /> Citations, Bibliography &amp; Bookmarks
+                    </MenubarItem>
+                    <MenubarSeparator />
+                    <MenubarItem onClick={() => setIsWordCountOpen(true)}>Word Count &amp; Stats</MenubarItem>
                     <MenubarItem onClick={() => setIsPageSetupOpen(true)}>Page Setup</MenubarItem>
                     <MenubarSeparator />
                     <MenubarItem onClick={() => setIsShortcutsOpen(true)}>
@@ -596,12 +778,12 @@ export const Navbar = () => {
           size="sm"
           onClick={openHistory}
           aria-label="Version history"
-          className="h-8 shrink-0 gap-1.5 px-2.5"
+          className="h-9 shrink-0 gap-1.5 px-3 text-[15px]"
         >
-          <HistoryIcon className="size-4" />
+          <HistoryIcon className="size-[18px]" />
           <span className="hidden sm:inline">Version History</span>
           {versions.length > 0 && (
-            <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">{versions.length}</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{versions.length}</span>
           )}
         </Button>
       </nav>

@@ -1,0 +1,16 @@
+{
+  "name": "Slate by BASKEYS Studio",
+  "short_name": "Slate",
+  "description": "Rich document, Markdown, JSON, and code workspace with automatic version history.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/slate_logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,7 +1,11 @@
+import type { PageSettings } from './page-settings';
+
 export type DocumentKind = 'doc' | 'markdown' | 'json' | 'code';
 
 export interface LocalDocument {
   id: string;
+  /** Short random base62 identifier used in public URLs (`slug-publicId`). */
+  publicId?: string | null;
   title: string;
   content: string;
   leftMargin: number;
@@ -10,9 +14,26 @@ export interface LocalDocument {
   language?: string;
   createdAt: number;
   updatedAt: number;
+  /** Epoch ms when a Free-plan document expires, or null for Paid-plan documents that never expire. */
+  expiresAt?: number | null;
+  pageSettings?: Partial<PageSettings> | null;
+  folder?: string | null;
+  isStarred?: boolean;
+  deletedAt?: number | null;
 }
 
-export type DocumentSummary = Pick<LocalDocument, 'id' | 'title' | 'kind' | 'language' | 'createdAt' | 'updatedAt'>;
+export type DocumentSummary = Pick<
+  LocalDocument,
+  'id' | 'publicId' | 'title' | 'kind' | 'language' | 'createdAt' | 'updatedAt' | 'expiresAt' | 'folder' | 'isStarred' | 'deletedAt'
+>;
+
+export interface CustomTemplate {
+  id: string;
+  title: string;
+  content: string;
+  kind: DocumentKind;
+  createdAt: number;
+}
 
 export interface DocumentsListResponse {
   items: DocumentSummary[];
@@ -28,14 +49,17 @@ export interface DocumentVersion {
   message: string;
   title: string;
   content: string;
-  plainText: string;
-  jsonSnapshot: string;
   additions: number;
   deletions: number;
+  isSnapshot: boolean;
+  isPinned: boolean;
+  label?: string | null;
+  leftMargin: number | null;
+  rightMargin: number | null;
   createdAt: number;
 }
 
-export type DocumentVersionSummary = Omit<DocumentVersion, 'content' | 'plainText' | 'jsonSnapshot'>;
+export type DocumentVersionSummary = Omit<DocumentVersion, 'content'>;
 
 export interface DiffLine {
   type: 'equal' | 'insert' | 'delete';
