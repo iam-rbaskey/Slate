@@ -2,7 +2,6 @@
 
 import { Loader2Icon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { BsCloudCheck, BsCloudSlash } from 'react-icons/bs';
 
 import { useDocument } from './document-context';
 
@@ -48,14 +47,11 @@ export const DocumentInput = () => {
     scheduleSave({ title: newValue });
   };
 
-  const showLoader = saveStatus === 'saving';
-  const showError = saveStatus === 'error';
-
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 items-center gap-3">
       {isEditing ? (
-        <form onSubmit={handleSubmit} className="relative w-fit max-w-[40ch] sm:max-w-[50ch]">
-          <span className="invisible whitespace-pre px-1.5 text-lg">{value || ' '}</span>
+        <form onSubmit={handleSubmit} className="relative w-fit max-w-[34ch] sm:max-w-[44ch]">
+          <span className="invisible whitespace-pre px-2 text-[18px] font-semibold">{value || ' '}</span>
           <input
             ref={inputRef}
             aria-label="Document title"
@@ -63,34 +59,50 @@ export const DocumentInput = () => {
             onChange={onChange}
             onBlur={commitTitle}
             onKeyDown={handleKeyDown}
-            className="absolute inset-0 truncate bg-transparent px-1.5 text-lg text-black"
+            className="absolute inset-0 truncate rounded-[8px] border border-[#7272AB] bg-[var(--ws-surface)] px-2 text-[18px] font-semibold text-[var(--ws-text)] focus:outline-none focus:ring-2 focus:ring-[#7272AB]/25"
           />
         </form>
       ) : (
         <button
           type="button"
-          title="Click to rename"
+          title="Rename document"
           onClick={() => {
             setValue(doc.title);
             setIsEditing(true);
-
-            setTimeout(() => {
-              inputRef.current?.focus();
-            }, 0);
+            setTimeout(() => inputRef.current?.focus(), 0);
           }}
-          className="max-w-[40ch] cursor-pointer truncate px-1.5 text-left text-lg sm:max-w-[50ch]"
+          className="max-w-[26ch] cursor-pointer truncate rounded-[8px] px-2 py-0.5 text-left text-[18px] font-semibold tracking-tight text-[var(--ws-text)] transition-colors duration-150 hover:bg-[var(--control-hover)] sm:max-w-[40ch]"
         >
           {doc.title}
         </button>
       )}
 
-      {showError && <BsCloudSlash className="size-4 shrink-0" aria-label="Save error" title="Save error" />}
-      {!showError && !showLoader && <BsCloudCheck className="shrink-0" aria-label="Saved locally" title="Saved locally" />}
-      {showLoader && (
-        <span aria-label="Saving" title="Saving" className="inline-flex shrink-0">
-          <Loader2Icon className="size-4 animate-spin text-muted-foreground" />
+      <span
+        className="inline-flex shrink-0 items-center gap-1.5 text-[13.5px] text-[var(--ws-text-muted)]"
+        title={
+          saveStatus === 'saving'
+            ? 'Saving…'
+            : saveStatus === 'offline'
+              ? 'Offline — changes are saved locally'
+              : saveStatus === 'error'
+                ? 'Retrying save…'
+                : 'Saved'
+        }
+      >
+        {saveStatus === 'saving' ? (
+          <Loader2Icon className="size-3.5 animate-spin text-[#7899D4]" />
+        ) : (
+          <span
+            className="size-2 rounded-full"
+            style={{
+              backgroundColor: saveStatus === 'saved' ? '#7272AB' : '#7899D4',
+            }}
+          />
+        )}
+        <span className="hidden sm:inline">
+          {saveStatus === 'saving' ? 'Saving' : saveStatus === 'offline' ? 'Offline' : saveStatus === 'error' ? 'Retry' : 'Saved'}
         </span>
-      )}
+      </span>
     </div>
   );
 };

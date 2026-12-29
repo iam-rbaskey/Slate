@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { FaCaretDown, FaCaretUp } from 'react-icons/fa';
+'use client';
 
-import { editorMargin, editorRulerMarkers, editorRulerMarkersMargin } from '@/config/editor';
+import { useEffect, useRef, useState } from 'react';
+
+import { editorMargin, editorRulerMarkersMargin } from '@/config/editor';
 import { type TabStopAlign, getPageDimensions } from '@/types/page-settings';
 
 import { useDocument } from './document-context';
 
-const markers = Array.from({ length: editorRulerMarkers }, (_, i) => i);
+export type RulerUnit = 'in' | 'cm' | 'px';
 
 const TAB_GLYPHS: Record<TabStopAlign, string> = {
   left: '∟',
@@ -15,13 +16,63 @@ const TAB_GLYPHS: Record<TabStopAlign, string> = {
   decimal: '⊥·',
 };
 
+const UNIT_PX: Record<RulerUnit, number> = {
+  in: 96,
+  cm: 96 / 2.54,
+  px: 100,
+};
+
+function formatRulerValue(px: number, unit: RulerUnit): string {
+  if (unit === 'in') return `${(px / 96).toFixed(2)} in`;
+  if (unit === 'cm') return `${((px / 96) * 2.54).toFixed(2)} cm`;
+  return `${Math.round(px)} px`;
+}
+
+function getStoredUnit(): RulerUnit {
+  if (typeof window === 'undefined') return 'in';
+  try {
+    const raw = window.localStorage.getItem('slate:ruler-unit');
+    if (raw === 'in' || raw === 'cm' || raw === 'px') return raw;
+  } catch {
+    // ignore
+  }
+  return 'in';
+}
+
+function broadcastUnit(unit: RulerUnit): void {
+  try {
+    window.localStorage.setItem('slate:ruler-unit', unit);
+  } catch {
+    // ignore
+  }
+  window.dispatchEvent(new CustomEvent<RulerUnit>('slate:ruler-unit-change', { detail: unit }));
+}
+
+function useRulerUnit(): [RulerUnit, (u: RulerUnit) => void] {
+  const [unit, setUnit] = useState<RulerUnit>('in');
+  useEffect(() => {
+    setUnit(getStoredUnit());
+    const handler = (e: Event) => {
+      const next = (e as CustomEvent<RulerUnit>).detail;
+      if (next === 'in' || next === 'cm' || next === 'px') setUnit(next);
+    };
+    window.addEventListener('slate:ruler-unit-change', handler);
+    return () => window.removeEventListener('slate:ruler-unit-change', handler);
+  }, []);
+  return [unit, broadcastUnit];
+}
+
 export const Ruler = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const { leftMargin, rightMargin, setLeftMargin, setRightMargin, pageSettings, updatePageSettings, zoom } = useDocument();
   const { width: pageWidth } = getPageDimensions(pageSettings);
+  const [unit, setUnit] = useRulerUnit();
 
   const scale = zoom / 100;
   const scaledWidth = pageWidth * scale;
+  const majorPx = UNIT_PX[unit];
+  const subdivisions = unit === 'in' ? 8 : unit === 'cm' ? 4 : 5;
+  const majorCount = Math.ceil(pageWidth / majorPx);
 
   const [draggingSide, setDraggingSide] = useState<'left' | 'right' | 'hanging' | null>(null);
   const [tabAlignMode, setTabAlignMode] = useState<TabStopAlign>('left');
@@ -38,9 +89,7 @@ export const Ruler = () => {
 
     const handlePointerMove = (e: PointerEvent) => {
       if (!containerRef.current) return;
-
       const containerRect = containerRef.current.getBoundingClientRect();
-      // Convert screen pixels back to unscaled document pixels so dragging works at any zoom.
       const relativeX = (e.clientX - containerRect.left) / scaleRef.current;
       const rawPosition = Math.max(0, Math.min(pageWidth, relativeX));
 
@@ -52,7 +101,7 @@ export const Ruler = () => {
         const newRightPosition = Math.max(pageWidth - rawPosition, 0);
         setRightMargin(Math.round(Math.min(newRightPosition, maxRightPosition)));
       } else if (draggingSide === 'hanging') {
-        const indent = Math.max(0, Math.min(180, Math.round(rawPosition - leftMarginRef.current)));
+        const indent = Math.max(0, Math.min(200, Math.round(rawPosition - leftMarginRef.current)));
         updatePageSettings({ hangingIndent: indent });
       }
     };
@@ -83,12 +132,26 @@ export const Ruler = () => {
     updatePageSettings({ tabStops: next });
   };
 
+  const cycleUnit = () => {
+    const order: RulerUnit[] = ['in', 'cm', 'px'];
+    setUnit(order[(order.indexOf(unit) + 1) % order.length]);
+  };
+
   return (
-    <div
-      className="relative mx-auto flex h-7 shrink-0 select-none items-end border-b border-gray-300 dark:border-slate-700 print:hidden"
-      style={{ width: `${scaledWidth}px` }}
-    >
-      {/* Cycle active tab-stop alignment */}
+    <div className="relative mx-auto flex h-6 shrink-0 select-none items-end print:hidden" style={{ width: `${scaledWidth}px` }}>
+      {/* Corner intersection control: click to cycle unit (in / cm / px); right-click or small badge for tab align */}
+      <div className="absolute -left-7 bottom-0 flex h-6 w-7 items-center justify-center border-b border-r border-[var(--ws-border-strong)] bg-[var(--ws-surface-subtle)]">
+        <button
+          type="button"
+          title={`Unit: ${unit} (click to cycle in / cm / px)`}
+          onClick={cycleUnit}
+          className="font-mono text-[9.5px] font-semibold uppercase text-[var(--ws-text-secondary)] hover:text-[#7272AB]"
+        >
+          {unit}
+        </button>
+      </div>
+
+      {/* Tab stop alignment switcher tucked flush at ruler edge */}
       <button
         type="button"
         title={`Double-click ruler to add ${tabAlignMode} tab stop (click to switch type)`}
@@ -96,17 +159,70 @@ export const Ruler = () => {
           const order: TabStopAlign[] = ['left', 'center', 'right', 'decimal'];
           setTabAlignMode(order[(order.indexOf(tabAlignMode) + 1) % order.length]);
         }}
-        className="absolute -left-7 bottom-0.5 flex size-6 items-center justify-center rounded border bg-white text-xs font-bold text-slate-600 hover:bg-slate-100"
+        className="absolute -left-14 bottom-0 flex h-6 w-6 items-center justify-center rounded-tl-[4px] border-b border-[var(--ws-border-strong)] bg-[var(--ws-surface-subtle)] text-[11px] font-bold text-[var(--ws-text-secondary)] hover:text-[#7272AB]"
       >
         {TAB_GLYPHS[tabAlignMode]}
       </button>
 
-      <div ref={containerRef} onDoubleClick={handleRulerDoubleClick} className="relative size-full cursor-crosshair">
-        <Marker
+      {/* Architectural flush ruler track directly above page sheet */}
+      <div
+        ref={containerRef}
+        onDoubleClick={handleRulerDoubleClick}
+        className="bg-[var(--ws-surface)]/80 relative size-full cursor-crosshair border-b border-[var(--ws-border-strong)]"
+      >
+        {/* Shaded non-printable margin zones */}
+        <div
+          aria-hidden="true"
+          className="bg-[var(--ws-text)]/[0.07] pointer-events-none absolute inset-y-0 left-0"
+          style={{ width: `${leftMargin * scale}px` }}
+        />
+        <div
+          aria-hidden="true"
+          className="bg-[var(--ws-text)]/[0.07] pointer-events-none absolute inset-y-0 right-0"
+          style={{ width: `${rightMargin * scale}px` }}
+        />
+
+        {/* Graduated ticks */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          {Array.from({ length: majorCount + 1 }, (_, m) => {
+            const baseX = m * majorPx;
+            return (
+              <div key={m}>
+                {baseX <= pageWidth && (
+                  <div className="absolute bottom-0" style={{ left: `${baseX * scale}px` }}>
+                    <div className="bg-[var(--ws-text-muted)]/60 h-3.5 w-px" />
+                    {m > 0 && baseX < pageWidth - 18 && (
+                      <span className="absolute bottom-[10px] -translate-x-1/2 font-mono text-[9.5px] font-medium tabular-nums text-[var(--ws-text-muted)]">
+                        {unit === 'px' ? m * 100 : m}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {Array.from({ length: subdivisions - 1 }, (_, s) => {
+                  const subX = baseX + ((s + 1) * majorPx) / subdivisions;
+                  if (subX >= pageWidth) return null;
+                  const isHalf = subdivisions % 2 === 0 && s + 1 === subdivisions / 2;
+                  const isQuarter = subdivisions === 8 && (s + 1 === 2 || s + 1 === 6);
+                  const hClass = isHalf
+                    ? 'h-2.5 bg-[var(--ws-text-muted)]/50'
+                    : isQuarter
+                      ? 'h-2 bg-[var(--ws-text-muted)]/40'
+                      : 'h-1 bg-[var(--ws-text-muted)]/25';
+                  if (!isHalf && scale < 0.65) return null;
+                  return <div key={s} className={`absolute bottom-0 w-px ${hClass}`} style={{ left: `${subX * scale}px` }} />;
+                })}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Left margin triangle marker */}
+        <HorizontalMarginHandle
           position={leftMargin * scale}
           valueNow={leftMargin}
           maxPosition={maxLeft}
           label="Left margin"
+          unit={unit}
           isLeft
           isDragging={draggingSide === 'left'}
           onPointerDown={() => setDraggingSide('left')}
@@ -127,10 +243,10 @@ export const Ruler = () => {
         <div
           role="slider"
           tabIndex={0}
-          title="Hanging indent (drag right)"
+          title={`Hanging indent: ${formatRulerValue(pageSettings.hangingIndent, unit)}`}
           aria-label="Hanging indent"
           aria-valuemin={0}
-          aria-valuemax={180}
+          aria-valuemax={200}
           aria-valuenow={pageSettings.hangingIndent}
           style={{ left: `${(leftMargin + pageSettings.hangingIndent) * scale}px` }}
           onPointerDown={(e) => {
@@ -141,16 +257,25 @@ export const Ruler = () => {
             e.stopPropagation();
             updatePageSettings({ hangingIndent: 0 });
           }}
-          className="absolute bottom-0 z-[6] -ml-1.5 cursor-ew-resize text-indigo-500"
+          className="group absolute bottom-0 z-[7] -ml-1.5 flex h-3 w-3 cursor-ew-resize items-end justify-center focus-visible:outline-none"
         >
-          <FaCaretUp className="size-3.5" />
+          <svg width="8" height="6" viewBox="0 0 8 6" className="fill-[#7899D4] transition-transform group-hover:scale-125">
+            <path d="M4 0L8 6H0L4 0Z" />
+          </svg>
+          {draggingSide === 'hanging' && (
+            <span className="pointer-events-none absolute -top-6 whitespace-nowrap rounded bg-[#7899D4] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#000000] shadow">
+              {formatRulerValue(pageSettings.hangingIndent, unit)}
+            </span>
+          )}
         </div>
 
-        <Marker
+        {/* Right margin triangle marker */}
+        <HorizontalMarginHandle
           position={rightMargin * scale}
           valueNow={rightMargin}
           maxPosition={maxRight}
           label="Right margin"
+          unit={unit}
           isLeft={false}
           isDragging={draggingSide === 'right'}
           onPointerDown={() => setDraggingSide('right')}
@@ -167,77 +292,215 @@ export const Ruler = () => {
           }}
         />
 
-        {/* Placed Tab Stops */}
+        {/* Placed tab stops */}
         {pageSettings.tabStops.map((stop) => (
           <button
             key={stop.id}
             type="button"
-            title={`${stop.align} tab stop at ${stop.position}px (click to remove)`}
+            title={`${stop.align} tab stop at ${formatRulerValue(stop.position, unit)} (click to remove)`}
             onClick={(e) => {
               e.stopPropagation();
               updatePageSettings({ tabStops: pageSettings.tabStops.filter((t) => t.id !== stop.id) });
             }}
             style={{ left: `${stop.position * scale}px` }}
-            className="absolute bottom-0 z-[6] -translate-x-1/2 rounded bg-white/80 px-0.5 text-[11px] font-bold text-indigo-700 hover:bg-rose-100 hover:text-rose-700"
+            className="absolute bottom-0 z-[7] -translate-x-1/2 text-[11px] font-bold leading-none text-[#7899D4] hover:text-[#7272AB]"
           >
             {TAB_GLYPHS[stop.align]}
           </button>
         ))}
-
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-full overflow-hidden">
-          <div className="relative h-full" style={{ width: `${scaledWidth}px` }}>
-            {markers.map((marker) => {
-              const position = ((marker * pageWidth) / (editorRulerMarkers - 1)) * scale;
-
-              return (
-                <div key={marker} className="absolute bottom-0" style={{ left: `${position}px` }}>
-                  {marker % 10 === 0 && (
-                    <>
-                      <div className="absolute bottom-0 h-2 w-px bg-neutral-500" />
-                      <span className="absolute bottom-2.5 -translate-x-1/2 transform text-[11px] text-neutral-500">{marker / 10 + 1}</span>
-                    </>
-                  )}
-                  {marker % 5 === 0 && marker % 10 !== 0 && <div className="absolute bottom-0 h-1.5 w-px bg-neutral-500" />}
-                  {marker % 5 !== 0 && scale >= 0.7 && <div className="absolute bottom-0 h-1 w-px bg-neutral-500" />}
-                </div>
-              );
-            })}
-          </div>
-        </div>
       </div>
     </div>
   );
 };
 
 export const VerticalRuler = ({ height, scale = 1 }: { height: number; scale?: number }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { pageSettings, updatePageSettings } = useDocument();
+  const [unit] = useRulerUnit();
+  const [draggingEdge, setDraggingEdge] = useState<'top' | 'bottom' | null>(null);
+
   const scaledHeight = height * scale;
-  const inchPx = 96 * scale;
-  const inches = Math.max(1, Math.floor(height / 96));
+  const majorPx = UNIT_PX[unit];
+  const subdivisions = unit === 'in' ? 8 : unit === 'cm' ? 4 : 5;
+  const majorCount = Math.ceil(height / majorPx);
+
+  const topRef = useRef(pageSettings.topMargin);
+  const bottomRef = useRef(pageSettings.bottomMargin);
+  const scaleRef = useRef(scale);
+  topRef.current = pageSettings.topMargin;
+  bottomRef.current = pageSettings.bottomMargin;
+  scaleRef.current = scale;
+
+  useEffect(() => {
+    if (!draggingEdge) return;
+
+    const handleMove = (e: PointerEvent) => {
+      if (!containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const relativeY = (e.clientY - rect.top) / scaleRef.current;
+
+      if (draggingEdge === 'top') {
+        const nextTop = Math.round(Math.max(12, Math.min(240, relativeY)));
+        updatePageSettings({ topMargin: nextTop });
+      } else if (draggingEdge === 'bottom') {
+        const nextBottom = Math.round(Math.max(12, Math.min(240, height - relativeY)));
+        updatePageSettings({ bottomMargin: nextBottom });
+      }
+    };
+    const handleUp = () => setDraggingEdge(null);
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
+    return () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
+    };
+  }, [draggingEdge, height, updatePageSettings]);
 
   return (
     <div
-      aria-hidden="true"
-      className="pointer-events-none hidden w-6 shrink-0 select-none flex-col items-end border-r border-slate-300 bg-slate-50/80 pr-0.5 text-[10px] text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 lg:flex print:hidden"
+      ref={containerRef}
+      aria-label="Vertical ruler"
+      className="bg-[var(--ws-surface)]/80 relative hidden w-6 shrink-0 select-none border-r border-[var(--ws-border-strong)] lg:block print:hidden"
       style={{ height: `${scaledHeight}px` }}
     >
-      {Array.from({ length: inches }, (_, i) => (
-        <div
-          key={i}
-          className="flex w-full shrink-0 flex-col justify-between border-t border-slate-300/70"
-          style={{ height: `${inchPx}px` }}
-        >
-          <span className="pl-1 pt-0.5">{i + 1}</span>
-        </div>
-      ))}
+      {/* Shaded top & bottom margin zones */}
+      <div
+        aria-hidden="true"
+        className="bg-[var(--ws-text)]/[0.07] pointer-events-none absolute inset-x-0 top-0"
+        style={{ height: `${pageSettings.topMargin * scale}px` }}
+      />
+      <div
+        aria-hidden="true"
+        className="bg-[var(--ws-text)]/[0.07] pointer-events-none absolute inset-x-0 bottom-0"
+        style={{ height: `${pageSettings.bottomMargin * scale}px` }}
+      />
+
+      {/* Graduated Y ticks */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {Array.from({ length: majorCount + 1 }, (_, m) => {
+          const baseY = m * majorPx;
+          return (
+            <div key={m}>
+              {baseY <= height && (
+                <div className="absolute right-0" style={{ top: `${baseY * scale}px` }}>
+                  <div className="bg-[var(--ws-text-muted)]/60 h-px w-3.5" />
+                  {m > 0 && baseY < height - 18 && (
+                    <span className="absolute right-2 top-0.5 origin-top-right -rotate-90 font-mono text-[9px] font-medium tabular-nums text-[var(--ws-text-muted)]">
+                      {unit === 'px' ? m * 100 : m}
+                    </span>
+                  )}
+                </div>
+              )}
+              {Array.from({ length: subdivisions - 1 }, (_, s) => {
+                const subY = baseY + ((s + 1) * majorPx) / subdivisions;
+                if (subY >= height) return null;
+                const isHalf = subdivisions % 2 === 0 && s + 1 === subdivisions / 2;
+                const isQuarter = subdivisions === 8 && (s + 1 === 2 || s + 1 === 6);
+                const wClass = isHalf
+                  ? 'w-2.5 bg-[var(--ws-text-muted)]/50'
+                  : isQuarter
+                    ? 'w-2 bg-[var(--ws-text-muted)]/40'
+                    : 'w-1 bg-[var(--ws-text-muted)]/25';
+                if (!isHalf && scale < 0.65) return null;
+                return <div key={s} className={`absolute right-0 h-px ${wClass}`} style={{ top: `${subY * scale}px` }} />;
+              })}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Top margin interactive drag handle */}
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label="Top margin"
+        aria-valuemin={12}
+        aria-valuemax={240}
+        aria-valuenow={pageSettings.topMargin}
+        title={`Top margin: ${formatRulerValue(pageSettings.topMargin, unit)} (drag to adjust, double-click to reset)`}
+        style={{ top: `${pageSettings.topMargin * scale}px` }}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          setDraggingEdge('top');
+        }}
+        onDoubleClick={() => updatePageSettings({ topMargin: 48 })}
+        onKeyDown={(e) => {
+          const step = e.shiftKey ? 10 : 2;
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            updatePageSettings({ topMargin: Math.min(240, pageSettings.topMargin + step) });
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            updatePageSettings({ topMargin: Math.max(12, pageSettings.topMargin - step) });
+          }
+        }}
+        className="group absolute inset-x-0 z-[7] -mt-1.5 flex h-3 cursor-ns-resize items-center justify-end focus-visible:outline-none"
+      >
+        <svg width="7" height="10" viewBox="0 0 7 10" className="fill-[#7272AB] transition-transform group-hover:scale-125">
+          <path d="M0 0L7 5L0 10V0Z" />
+        </svg>
+        {draggingEdge === 'top' && (
+          <>
+            <span className="pointer-events-none fixed left-auto ml-9 whitespace-nowrap rounded bg-[#7272AB] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#FCFCFC] shadow">
+              Top: {formatRulerValue(pageSettings.topMargin, unit)}
+            </span>
+            <div aria-hidden="true" className="pointer-events-none absolute left-full top-1/2 h-px w-[90vw] bg-[#7272AB]/50" />
+          </>
+        )}
+      </div>
+
+      {/* Bottom margin interactive drag handle */}
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label="Bottom margin"
+        aria-valuemin={12}
+        aria-valuemax={240}
+        aria-valuenow={pageSettings.bottomMargin}
+        title={`Bottom margin: ${formatRulerValue(pageSettings.bottomMargin, unit)} (drag to adjust, double-click to reset)`}
+        style={{ bottom: `${pageSettings.bottomMargin * scale}px` }}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          setDraggingEdge('bottom');
+        }}
+        onDoubleClick={() => updatePageSettings({ bottomMargin: 48 })}
+        onKeyDown={(e) => {
+          const step = e.shiftKey ? 10 : 2;
+          if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            updatePageSettings({ bottomMargin: Math.min(240, pageSettings.bottomMargin + step) });
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            updatePageSettings({ bottomMargin: Math.max(12, pageSettings.bottomMargin - step) });
+          }
+        }}
+        className="group absolute inset-x-0 z-[7] -mb-1.5 flex h-3 cursor-ns-resize items-center justify-end focus-visible:outline-none"
+      >
+        <svg width="7" height="10" viewBox="0 0 7 10" className="fill-[#7272AB] transition-transform group-hover:scale-125">
+          <path d="M0 0L7 5L0 10V0Z" />
+        </svg>
+        {draggingEdge === 'bottom' && (
+          <>
+            <span className="pointer-events-none fixed left-auto ml-9 whitespace-nowrap rounded bg-[#7272AB] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#FCFCFC] shadow">
+              Bottom: {formatRulerValue(pageSettings.bottomMargin, unit)}
+            </span>
+            <div aria-hidden="true" className="pointer-events-none absolute left-full top-1/2 h-px w-[90vw] bg-[#7272AB]/50" />
+          </>
+        )}
+      </div>
     </div>
   );
 };
 
-interface MarkerProps {
+interface HorizontalMarginHandleProps {
   position: number;
   valueNow: number;
   maxPosition: number;
   label: string;
+  unit: RulerUnit;
   isLeft: boolean;
   isDragging: boolean;
   onPointerDown: () => void;
@@ -245,7 +508,18 @@ interface MarkerProps {
   onKeyDown: (e: React.KeyboardEvent) => void;
 }
 
-const Marker = ({ isDragging, isLeft, label, maxPosition, onDoubleClick, onKeyDown, onPointerDown, position, valueNow }: MarkerProps) => {
+const HorizontalMarginHandle = ({
+  isDragging,
+  isLeft,
+  label,
+  maxPosition,
+  onDoubleClick,
+  onKeyDown,
+  onPointerDown,
+  position,
+  unit,
+  valueNow,
+}: HorizontalMarginHandleProps) => {
   return (
     <div
       role="slider"
@@ -254,7 +528,8 @@ const Marker = ({ isDragging, isLeft, label, maxPosition, onDoubleClick, onKeyDo
       aria-valuemin={0}
       aria-valuemax={Math.round(maxPosition)}
       aria-valuenow={Math.round(valueNow)}
-      className="group absolute top-0 z-[5] -ml-2 h-full w-4 cursor-ew-resize touch-none rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+      title={`${label}: ${formatRulerValue(valueNow, unit)} (drag to adjust, double-click to reset)`}
+      className="group absolute top-0 z-[7] -ml-1.5 flex h-full w-3 cursor-ew-resize touch-none flex-col items-center focus-visible:outline-none"
       style={{ [isLeft ? 'left' : 'right']: `${position}px` }}
       onPointerDown={(e) => {
         e.stopPropagation();
@@ -266,11 +541,20 @@ const Marker = ({ isDragging, isLeft, label, maxPosition, onDoubleClick, onKeyDo
       }}
       onKeyDown={onKeyDown}
     >
-      <FaCaretDown className="absolute left-1/2 top-0 h-full -translate-x-1/2 transform fill-blue-500" />
-      <div
-        className="absolute left-1/2 top-4 h-screen w-px -translate-x-1/2 scale-x-50 transform bg-blue-500"
-        style={{ display: isDragging ? 'block' : 'none' }}
-      />
+      <svg width="9" height="7" viewBox="0 0 9 7" className="fill-[#7272AB] transition-transform duration-100 group-hover:scale-125">
+        <path d="M0 0H9L4.5 7L0 0Z" />
+      </svg>
+      {isDragging && (
+        <>
+          <span className="pointer-events-none absolute -top-6 whitespace-nowrap rounded bg-[#7272AB] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#FCFCFC] shadow">
+            {formatRulerValue(valueNow, unit)}
+          </span>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-full h-[90vh] w-px -translate-x-1/2 bg-[#7272AB]/50"
+          />
+        </>
+      )}
     </div>
   );
 };

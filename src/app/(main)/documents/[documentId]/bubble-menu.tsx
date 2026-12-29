@@ -38,8 +38,8 @@ export const FloatingBubbleMenu = () => {
       const start = editor.view.coordsAtPos(from);
       const end = editor.view.coordsAtPos(to);
       const midX = (start.left + end.right) / 2;
-      const top = Math.max(64, Math.min(start.top, end.top) - 48);
-      setCoords({ top, left: Math.max(160, Math.min(window.innerWidth - 160, midX)) });
+      const top = Math.max(72, Math.min(start.top, end.top) - 52);
+      setCoords({ top, left: Math.max(170, Math.min(window.innerWidth - 170, midX)) });
     } catch {
       setCoords(null);
     }
@@ -60,15 +60,15 @@ export const FloatingBubbleMenu = () => {
 
   const btn = (active: boolean) =>
     cn(
-      'flex size-7 items-center justify-center rounded text-slate-200 transition hover:bg-slate-700 hover:text-white',
-      active && 'bg-indigo-600 text-white hover:bg-indigo-500',
+      'flex size-8 items-center justify-center rounded-[9px] text-[var(--ws-text-secondary)] transition-colors duration-150 hover:bg-[var(--ws-surface-hover)] hover:text-[var(--ws-text)]',
+      active && 'bg-[#7272AB] text-[#FCFCFC] hover:bg-[#7272AB]/90 hover:text-[#FCFCFC]',
     );
 
   return (
     <div
       style={{ top: coords.top, left: coords.left }}
       onMouseDown={(e) => e.preventDefault()}
-      className="fixed z-40 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-900/95 p-1 shadow-xl backdrop-blur print:hidden"
+      className="glass-popover fixed z-40 flex -translate-x-1/2 items-center gap-0.5 rounded-[14px] p-1 print:hidden"
     >
       <button type="button" title="Bold" className={btn(editor.isActive('bold'))} onClick={() => editor.chain().focus().toggleBold().run()}>
         <BoldIcon className="size-3.5" />

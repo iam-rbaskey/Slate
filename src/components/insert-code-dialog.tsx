@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ThemedSelect } from '@/components/ui/themed-select';
 import { ACCEPTED_IMPORT_EXTENSIONS, CODE_LANGUAGES, detectLanguageFromFilename } from '@/lib/code-languages';
 import { buildCodeSnippetHtml } from '@/lib/importers';
 import { useEditorStore } from '@/store/use-editor-store';
@@ -58,21 +59,16 @@ export const InsertCodeDialog = ({ open, onOpenChange }: InsertCodeDialogProps) 
 
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="flex items-center gap-2 text-xs font-medium">
+            <div className="flex items-center gap-2 text-xs font-medium">
               <span>Language</span>
-              <select
-                aria-label="Snippet language"
+              <ThemedSelect
+                ariaLabel="Snippet language"
                 value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-                className="rounded-md border bg-white px-2.5 py-1 text-xs"
-              >
-                {CODE_LANGUAGES.map((lang) => (
-                  <option key={lang.value} value={lang.value}>
-                    {lang.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onValueChange={setLanguage}
+                className="w-40"
+                options={CODE_LANGUAGES.map((lang) => ({ value: lang.value, label: lang.label }))}
+              />
+            </div>
 
             <div>
               <input ref={fileInputRef} type="file" accept={ACCEPTED_IMPORT_EXTENSIONS} onChange={handleFileChange} className="hidden" />

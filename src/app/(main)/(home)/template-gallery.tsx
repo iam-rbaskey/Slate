@@ -81,10 +81,10 @@ export const TemplateGallery = () => {
   };
 
   return (
-    <div className="bg-[#f1f3f4] dark:bg-slate-900">
+    <div className="border-b border-[var(--ws-border)] bg-[var(--ws-surface-subtle)]">
       <div className="mx-auto flex max-w-screen-xl flex-col gap-y-4 px-14 py-6 sm:px-16">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-medium">Start a new document</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--ws-text-muted)]">Start a new document</h3>
 
           <div>
             <input
@@ -100,9 +100,9 @@ export const TemplateGallery = () => {
               size="sm"
               disabled={isCreating}
               onClick={() => fileInputRef.current?.click()}
-              className="bg-white dark:bg-slate-800"
+              className="h-8 rounded-[10px] border-[var(--ws-border)] bg-[var(--ws-surface)] text-xs text-[var(--ws-text)] hover:border-[#7272AB]/60 hover:bg-[var(--accent-soft)] hover:text-[var(--ws-text)]"
             >
-              <UploadIcon className="size-4" />
+              <UploadIcon className="size-3.5" />
               Import .docx, .json, .md, or code
             </Button>
           </div>
@@ -123,20 +123,20 @@ export const TemplateGallery = () => {
                     title={template.label}
                     onClick={() => onTemplateClick(template.label, template.initialContent)}
                     style={{ backgroundImage: `url(${template.imageUrl})` }}
-                    className="flex size-full flex-col items-center justify-center gap-y-4 rounded-sm border bg-white bg-cover bg-center bg-no-repeat transition hover:border-blue-500 hover:bg-blue-50"
+                    className="flex size-full flex-col items-center justify-center gap-y-4 rounded-[12px] border border-[var(--ws-border)] bg-[#FCFCFC] bg-cover bg-center bg-no-repeat shadow-sm transition-[border-color,box-shadow] duration-150 hover:border-[#7272AB] hover:ring-2 hover:ring-[#7272AB]/30"
                   />
-                  <p className="truncate text-sm font-medium">{template.label}</p>
+                  <p className="truncate text-xs font-medium text-[var(--ws-text-secondary)]">{template.label}</p>
                 </div>
               </CarouselItem>
             ))}
           </CarouselContent>
-          <CarouselPrevious />
-          <CarouselNext />
+          <CarouselPrevious className="rounded-[10px] border-[var(--ws-border)] bg-[var(--ws-surface)] text-[var(--ws-text)] hover:bg-[var(--ws-surface-hover)]" />
+          <CarouselNext className="rounded-[10px] border-[var(--ws-border)] bg-[var(--ws-surface)] text-[var(--ws-text)] hover:bg-[var(--ws-surface-hover)]" />
         </Carousel>
 
         {myTemplates.length > 0 && (
           <div className="pt-2">
-            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">My Templates</h4>
+            <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--ws-text-muted)]">My Templates</h4>
             <div className="flex flex-wrap gap-2">
               {myTemplates.map((tpl) => (
                 <div
@@ -145,14 +145,14 @@ export const TemplateGallery = () => {
                   tabIndex={0}
                   onClick={() => onTemplateClick(tpl.title.replace(/ Template$/i, ''), tpl.content)}
                   onKeyDown={(e) => e.key === 'Enter' && onTemplateClick(tpl.title.replace(/ Template$/i, ''), tpl.content)}
-                  className="flex cursor-pointer items-center gap-2 rounded-md border bg-white px-3 py-1.5 text-xs font-medium shadow-sm hover:border-indigo-400 dark:bg-slate-800"
+                  className="flex cursor-pointer items-center gap-2 rounded-[10px] border border-[var(--ws-border)] bg-[var(--ws-surface)] px-3 py-1.5 text-xs font-medium text-[var(--ws-text)] transition-colors duration-150 hover:border-[#7272AB]/60"
                 >
                   <span>{tpl.title}</span>
                   <button
                     type="button"
                     aria-label="Delete template"
                     onClick={(e) => void handleDeleteTemplate(e, tpl.id)}
-                    className="text-slate-400 hover:text-rose-600"
+                    className="text-[var(--ws-text-muted)] hover:text-[#7899D4]"
                   >
                     <Trash2Icon className="size-3" />
                   </button>

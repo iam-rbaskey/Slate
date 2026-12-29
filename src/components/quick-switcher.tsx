@@ -111,21 +111,21 @@ export const QuickSwitcher = ({ extraActions = [] }: QuickSwitcherProps) => {
           <DialogTitle>Quick Switcher</DialogTitle>
         </DialogHeader>
 
-        <div className="flex items-center gap-2 border-b px-1 pb-2">
-          <SearchIcon className="size-4 text-slate-400" />
+        <div className="flex items-center gap-2 border-b border-[var(--ws-border)] px-1 pb-2">
+          <SearchIcon className="size-4 text-[var(--ws-text-muted)]" />
           <Input
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Search documents, folders, or commands... (⌘K)"
-            className="h-8 border-none shadow-none focus-visible:ring-0"
+            placeholder="Search documents, folders, or actions… (⌘K)"
+            className="h-8 border-none bg-transparent shadow-none focus-visible:ring-0"
           />
         </div>
 
         <ul className="max-h-72 overflow-y-auto py-1">
           {items.length === 0 ? (
-            <li className="px-3 py-6 text-center text-xs text-muted-foreground">No matching documents or actions.</li>
+            <li className="px-3 py-6 text-center text-xs text-[var(--ws-text-muted)]">No matching documents or actions.</li>
           ) : (
             items.map((item, idx) => {
               const Icon = item.icon;
@@ -138,17 +138,19 @@ export const QuickSwitcher = ({ extraActions = [] }: QuickSwitcherProps) => {
                       setOpen(false);
                     }}
                     className={cn(
-                      'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition',
+                      'flex w-full items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-left text-xs transition-colors duration-150',
                       idx === activeIndex
-                        ? 'bg-indigo-50 text-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-200'
-                        : 'hover:bg-slate-50 dark:hover:bg-slate-800',
+                        ? 'bg-[#7272AB] text-[#FCFCFC]'
+                        : 'text-[var(--ws-text-secondary)] hover:bg-[var(--ws-surface-hover)]',
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <Icon className="size-3.5 shrink-0 text-slate-500" />
+                      <Icon className={cn('size-3.5 shrink-0', idx === activeIndex ? 'text-[#FCFCFC]' : 'text-[var(--ws-text-muted)]')} />
                       <span className="truncate font-medium">{item.label}</span>
                     </span>
-                    <span className="shrink-0 text-[10px] text-slate-400">{item.hint}</span>
+                    <span className={cn('shrink-0 text-[10px]', idx === activeIndex ? 'text-[#FCFCFC]/80' : 'text-[var(--ws-text-muted)]')}>
+                      {item.hint}
+                    </span>
                   </button>
                 </li>
               );

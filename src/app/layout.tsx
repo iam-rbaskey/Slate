@@ -16,7 +16,10 @@ const inter = Inter({
 });
 
 export const viewport: Viewport = {
-  themeColor: '#4f46e5',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#fcfcfc' },
+    { media: '(prefers-color-scheme: dark)', color: '#000000' },
+  ],
 };
 
 export const metadata: Metadata = {
@@ -24,13 +27,20 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
 };
 
+const themeInitScript = `
+(function(){try{var k='slate:theme';var m=localStorage.getItem(k);var d=m==='dark'||((!m||m==='system')&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';var sc=localStorage.getItem('slate:selection-color')||'#7272AB';var h=sc.replace('#','');if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];if(/^[0-9a-fA-F]{6}$/.test(h)){var r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);document.documentElement.style.setProperty('--doc-selection-bg','rgba('+r+','+g+','+b+',0.34)');document.documentElement.style.setProperty('--doc-selection-solid','#'+h);}}catch(e){}})();
+`;
+
 export default function RootLayout({ children }: Readonly<PropsWithChildren>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className={cn('antialiased', inter.className)}>
         <AppBootstrap />
         <NuqsAdapter>
-          <Toaster theme="system" closeButton richColors />
+          <Toaster theme="system" position="top-right" closeButton />
 
           {children}
         </NuqsAdapter>

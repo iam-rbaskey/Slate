@@ -85,35 +85,35 @@ export interface PageSettings {
 }
 
 export const DEFAULT_DOCUMENT_STYLES: DocumentStyles = {
-  normal: { fontFamily: 'Inter', fontSize: '14px', color: '#0f172a', fontWeight: '400', lineHeight: '1.5' },
+  normal: { fontFamily: 'Inter', fontSize: '18px', color: '#0f172a', fontWeight: '400', lineHeight: '1.6' },
   h1: {
     fontFamily: 'Inter',
-    fontSize: '26px',
+    fontSize: '31px',
     color: '#0f172a',
     fontWeight: '700',
     lineHeight: '1.2',
-    marginTop: '24px',
-    marginBottom: '10px',
+    marginTop: '28px',
+    marginBottom: '12px',
   },
   h2: {
     fontFamily: 'Inter',
-    fontSize: '20px',
+    fontSize: '25px',
     color: '#1e293b',
     fontWeight: '600',
     lineHeight: '1.25',
-    marginTop: '20px',
-    marginBottom: '8px',
+    marginTop: '22px',
+    marginBottom: '10px',
   },
   h3: {
     fontFamily: 'Inter',
-    fontSize: '16px',
+    fontSize: '20px',
     color: '#334155',
     fontWeight: '600',
     lineHeight: '1.3',
-    marginTop: '16px',
-    marginBottom: '6px',
+    marginTop: '18px',
+    marginBottom: '8px',
   },
-  quote: { fontFamily: 'Georgia', fontSize: '14px', color: '#475569', fontWeight: '400', lineHeight: '1.6' },
+  quote: { fontFamily: 'Georgia', fontSize: '18px', color: '#475569', fontWeight: '400', lineHeight: '1.65' },
 };
 
 export const STYLE_PRESETS: Array<{ id: string; label: string; styles: DocumentStyles }> = [

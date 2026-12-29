@@ -144,18 +144,18 @@ export const HomeClient = ({ initialData, initialSearch, monthlyCreatedCount }: 
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={(e) => void handleDrop(e)}
-      className="relative flex min-h-screen flex-col dark:bg-slate-950"
+      className="workspace-ambient relative flex min-h-screen flex-col text-[var(--ws-text)] transition-colors duration-200"
     >
       {isDraggingFile && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-indigo-600/10 backdrop-blur-[1px]">
-          <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-indigo-600 bg-white px-8 py-6 shadow-lg">
-            <UploadIcon className="size-8 text-indigo-600" />
-            <p className="text-sm font-semibold text-indigo-900">Drop a .docx, .json, .md, or code file to import</p>
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/45">
+          <div className="glass-popover flex flex-col items-center gap-2 rounded-[18px] border border-dashed border-[#7272AB] px-8 py-6">
+            <UploadIcon className="size-7 text-[#7272AB]" />
+            <p className="text-sm font-medium text-[var(--ws-text)]">Drop a .docx, .json, .md, or code file to import</p>
           </div>
         </div>
       )}
 
-      <div className="fixed inset-x-0 top-0 z-10 h-16 bg-white px-4 py-3 dark:bg-slate-900 sm:p-4">
+      <div className="glass-chrome fixed inset-x-0 top-0 z-20 h-16 border-b border-[var(--ws-border)] px-4 py-3 sm:px-6">
         <Navbar />
       </div>
 
@@ -170,7 +170,7 @@ export const HomeClient = ({ initialData, initialSearch, monthlyCreatedCount }: 
 
       <QuickSwitcher />
 
-      <div className="mt-16">
+      <div className="pt-16">
         <TemplateGallery />
 
         <DocumentsTable

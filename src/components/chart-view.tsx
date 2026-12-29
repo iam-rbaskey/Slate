@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ThemedSelect } from '@/components/ui/themed-select';
 import { type ChartDatum, type ChartKind, DEFAULT_CHART_DATA } from '@/extensions/chart-node';
 import { cn } from '@/lib/utils';
 
@@ -159,16 +160,17 @@ export const ChartNodeView = ({ node, updateAttributes, deleteNode, selected }: 
               placeholder="Chart title"
               className="h-7 max-w-[200px] text-xs"
             />
-            <select
-              aria-label="Chart type"
+            <ThemedSelect
+              ariaLabel="Chart type"
               value={chartType}
-              onChange={(e) => updateAttributes({ chartType: e.target.value as ChartKind })}
-              className="h-7 rounded border bg-white px-2 text-xs"
-            >
-              <option value="bar">Bar Chart</option>
-              <option value="line">Line Chart</option>
-              <option value="pie">Pie Chart</option>
-            </select>
+              onValueChange={(v) => updateAttributes({ chartType: v as ChartKind })}
+              className="h-7 w-28"
+              options={[
+                { value: 'bar', label: 'Bar Chart' },
+                { value: 'line', label: 'Line Chart' },
+                { value: 'pie', label: 'Pie Chart' },
+              ]}
+            />
             <Button
               type="button"
               variant="outline"

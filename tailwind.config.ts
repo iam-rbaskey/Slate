@@ -12,6 +12,13 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Locked SLATE Brand Palette (BASKEYS Studio) — exact HEX values
+        'slate-black': '#000000',
+        'slate-charcoal': '#2F2F2F',
+        'slate-accent': '#7272AB',
+        'slate-accent-secondary': '#7899D4',
+        'slate-paper': '#FCFCFC',
+
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

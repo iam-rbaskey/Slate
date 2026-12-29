@@ -4,8 +4,8 @@
   "description": "Rich document, Markdown, JSON, and code workspace with automatic version history.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#4f46e5",
+  "background_color": "#fcfcfc",
+  "theme_color": "#7272AB",
   "icons": [
     {
       "src": "/slate_logo.png",

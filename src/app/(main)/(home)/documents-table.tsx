@@ -7,6 +7,7 @@ import { SiGoogledocs } from 'react-icons/si';
 import { FullscreenLoader } from '@/components/fullscreen-loader';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ThemedSelect } from '@/components/ui/themed-select';
 import { getDocumentPath } from '@/lib/document-url';
 import { FREE_PLAN_MONTHLY_LIMIT } from '@/lib/plans';
 import { cn } from '@/lib/utils';
@@ -70,7 +71,7 @@ export const DocumentsTable = ({
     <div className="mx-auto flex max-w-screen-xl flex-col gap-5 px-6 py-6 sm:px-12 md:px-16">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-md border bg-white p-0.5 dark:bg-slate-900">
+          <div className="flex items-center rounded-[11px] border border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] p-0.5">
             <button
               type="button"
               onClick={() => {
@@ -78,10 +79,10 @@ export const DocumentsTable = ({
                 onFolderChange('');
               }}
               className={cn(
-                'rounded px-2.5 py-1 text-xs font-medium transition',
+                'rounded-[9px] px-3 py-1 text-xs font-medium transition-colors duration-150',
                 activeView === 'all' && !activeFolder
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300',
+                  ? 'bg-[#7272AB] text-[#FCFCFC]'
+                  : 'text-[var(--ws-text-secondary)] hover:text-[var(--ws-text)]',
               )}
             >
               All
@@ -93,8 +94,10 @@ export const DocumentsTable = ({
                 onFolderChange('');
               }}
               className={cn(
-                'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition',
-                activeView === 'starred' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300',
+                'inline-flex items-center gap-1 rounded-[9px] px-3 py-1 text-xs font-medium transition-colors duration-150',
+                activeView === 'starred'
+                  ? 'bg-[var(--accent-secondary-soft)] text-[#7899D4]'
+                  : 'text-[var(--ws-text-secondary)] hover:text-[var(--ws-text)]',
               )}
             >
               <StarIcon className="size-3" /> Starred
@@ -106,8 +109,10 @@ export const DocumentsTable = ({
                 onFolderChange('');
               }}
               className={cn(
-                'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition',
-                activeView === 'trash' ? 'bg-rose-600 text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300',
+                'inline-flex items-center gap-1 rounded-[9px] px-3 py-1 text-xs font-medium transition-colors duration-150',
+                activeView === 'trash'
+                  ? 'bg-[var(--accent-secondary-soft)] text-[#7899D4]'
+                  : 'text-[var(--ws-text-secondary)] hover:text-[var(--ws-text)]',
               )}
             >
               <Trash2Icon className="size-3" /> Trash
@@ -123,8 +128,10 @@ export const DocumentsTable = ({
                 onFolderChange(activeFolder === folder ? '' : folder);
               }}
               className={cn(
-                'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
-                activeFolder === folder ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'bg-white text-slate-600 hover:bg-slate-50',
+                'inline-flex items-center gap-1 rounded-[9px] border px-2.5 py-1 text-[11px] font-medium transition-colors duration-150',
+                activeFolder === folder
+                  ? 'border-[#7272AB]/50 bg-[var(--accent-soft)] text-[var(--ws-text)]'
+                  : 'border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] text-[var(--ws-text-secondary)] hover:border-[var(--ws-border-strong)]',
               )}
             >
               <FolderIcon className="size-3" />
@@ -134,8 +141,10 @@ export const DocumentsTable = ({
 
           <span
             className={cn(
-              'rounded-full px-2.5 py-0.5 text-[11px] font-medium',
-              atLimit ? 'bg-rose-100 text-rose-700' : 'bg-indigo-50 text-indigo-700',
+              'rounded-[9px] border px-2.5 py-1 text-[11px] font-medium',
+              atLimit
+                ? 'border-[#7899D4]/50 bg-[var(--accent-secondary-soft)] text-[#7899D4]'
+                : 'border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] text-[var(--ws-text-muted)]',
             )}
           >
             Free · {monthlyCreatedCount} / {FREE_PLAN_MONTHLY_LIMIT} docs this month
@@ -143,25 +152,29 @@ export const DocumentsTable = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <select
-            aria-label="Sort documents"
+          <ThemedSelect
+            ariaLabel="Sort documents"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortOption)}
-            className="h-8 rounded-md border bg-white px-2 text-xs text-slate-700 dark:bg-slate-900 dark:text-slate-200"
-          >
-            <option value="updated">Last updated</option>
-            <option value="created">Date created</option>
-            <option value="title-asc">Name (A–Z)</option>
-            <option value="title-desc">Name (Z–A)</option>
-          </select>
+            onValueChange={(v) => setSortBy(v as SortOption)}
+            className="w-[138px]"
+            options={[
+              { value: 'updated', label: 'Last updated' },
+              { value: 'created', label: 'Date created' },
+              { value: 'title-asc', label: 'Name (A–Z)' },
+              { value: 'title-desc', label: 'Name (Z–A)' },
+            ]}
+          />
 
-          <div className="flex items-center rounded-md border bg-white p-0.5 dark:bg-slate-900">
+          <div className="flex items-center rounded-[10px] border border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] p-0.5">
             <button
               type="button"
               aria-label="List view"
               aria-pressed={viewMode === 'list'}
               onClick={() => setViewMode('list')}
-              className={cn('rounded p-1', viewMode === 'list' ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-700')}
+              className={cn(
+                'rounded-[8px] p-1 transition-colors duration-150',
+                viewMode === 'list' ? 'bg-[#7272AB] text-[#FCFCFC]' : 'text-[var(--ws-text-muted)] hover:text-[var(--ws-text)]',
+              )}
             >
               <ListIcon className="size-4" />
             </button>
@@ -170,7 +183,10 @@ export const DocumentsTable = ({
               aria-label="Grid view"
               aria-pressed={viewMode === 'grid'}
               onClick={() => setViewMode('grid')}
-              className={cn('rounded p-1', viewMode === 'grid' ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:text-slate-700')}
+              className={cn(
+                'rounded-[8px] p-1 transition-colors duration-150',
+                viewMode === 'grid' ? 'bg-[#7272AB] text-[#FCFCFC]' : 'text-[var(--ws-text-muted)] hover:text-[var(--ws-text)]',
+              )}
             >
               <LayoutGridIcon className="size-4" />
             </button>
@@ -224,7 +240,9 @@ export const DocumentsTable = ({
           )}
         </>
       ) : sortedDocuments.length === 0 ? (
-        <div className="rounded-lg border py-12 text-center text-sm text-muted-foreground">No documents found.</div>
+        <div className="rounded-[16px] border border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] py-12 text-center text-sm text-[var(--ws-text-muted)]">
+          No documents found.
+        </div>
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
@@ -232,17 +250,17 @@ export const DocumentsTable = ({
               <div
                 key={doc.id}
                 onClick={() => activeView !== 'trash' && router.push(getDocumentPath(doc))}
-                className="group flex cursor-pointer flex-col justify-between rounded-lg border bg-white p-4 transition hover:border-indigo-400 hover:shadow-sm dark:bg-slate-900"
+                className="group flex cursor-pointer flex-col justify-between rounded-[16px] border border-[var(--ws-border)] bg-[var(--ws-surface)] p-4 shadow-sm transition-colors duration-150 hover:border-[#7272AB]/60 hover:bg-[var(--ws-surface-subtle)]"
               >
                 <div className="mb-4 flex items-center justify-between">
                   {doc.kind === 'json' ? (
-                    <FileJsonIcon className="size-8 text-amber-600" />
+                    <FileJsonIcon className="size-7 text-[#7899D4]" />
                   ) : doc.kind === 'markdown' ? (
-                    <FileTextIcon className="size-8 text-indigo-600" />
+                    <FileTextIcon className="size-7 text-[var(--ws-text-secondary)]" />
                   ) : doc.kind === 'code' ? (
-                    <FileCode2Icon className="size-8 text-slate-700" />
+                    <FileCode2Icon className="size-7 text-[#7272AB]" />
                   ) : (
-                    <SiGoogledocs className="size-8 fill-blue-500" />
+                    <SiGoogledocs className="size-7 fill-[var(--ws-text-secondary)]" />
                   )}
 
                   <DocumentMenu
@@ -257,9 +275,9 @@ export const DocumentsTable = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{doc.title}</p>
+                  <p className="truncate text-sm font-semibold text-[var(--ws-text)]">{doc.title}</p>
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-xs text-muted-foreground">{format(new Date(doc.updatedAt), 'MMM dd, yyyy')}</span>
+                    <span className="text-xs text-[var(--ws-text-muted)]">{format(new Date(doc.updatedAt), 'MMM dd, yyyy')}</span>
                     <ExpiryBadge createdAt={doc.createdAt} expiresAt={doc.expiresAt} />
                   </div>
                 </div>

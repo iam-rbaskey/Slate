@@ -98,7 +98,13 @@ export const DocumentMenu = ({ documentId, title, isStarred, folder, isTrashed, 
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button onClick={(e) => e.stopPropagation()} variant="ghost" size="icon" aria-label="Document options" className="rounded-full">
+        <Button
+          onClick={(e) => e.stopPropagation()}
+          variant="ghost"
+          size="icon"
+          aria-label="Document options"
+          className="size-8 rounded-[9px]"
+        >
           <MoreVerticalIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>
@@ -109,7 +115,7 @@ export const DocumentMenu = ({ documentId, title, isStarred, folder, isTrashed, 
             <DropdownMenuItem onClick={(e) => void handleRestore(e)}>
               <RotateCcwIcon className="size-4" /> Restore from Trash
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={(e) => void handlePermanentDelete(e)} className="text-rose-600 focus:text-rose-600">
+            <DropdownMenuItem onClick={(e) => void handlePermanentDelete(e)} className="text-[#7899D4] focus:text-[#FCFCFC]">
               <Trash2Icon className="size-4" /> Delete permanently
             </DropdownMenuItem>
           </>

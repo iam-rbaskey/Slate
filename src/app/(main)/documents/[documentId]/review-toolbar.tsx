@@ -22,15 +22,11 @@ export const ReviewToolbar = () => {
   if (!editor || (!isSuggesting && changeCount === 0)) return null;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-[13.5px] text-emerald-950 print:hidden">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ws-border)] bg-[var(--accent-secondary-soft)] px-3 py-1 text-xs text-[var(--ws-text)] print:hidden">
       <div className="flex items-center gap-2">
-        <PenLineIcon className="size-3.5 text-emerald-700" />
-        <span className="font-semibold">{isSuggesting ? 'Suggesting mode active' : 'Tracked changes'}</span>
-        {changeCount > 0 && (
-          <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
-            {changeCount} {changeCount === 1 ? 'change' : 'changes'}
-          </span>
-        )}
+        <PenLineIcon className="size-3.5 text-[#7899D4]" />
+        <span className="font-medium">{isSuggesting ? 'Suggesting mode' : 'Tracked suggestions'}</span>
+        {changeCount > 0 && <span className="text-[11px] text-[var(--ws-text-muted)]">({changeCount})</span>}
       </div>
 
       <div className="flex flex-wrap items-center gap-1">
@@ -39,28 +35,28 @@ export const ReviewToolbar = () => {
             <button
               type="button"
               onClick={() => editor.chain().focus().acceptSelectedChange().run()}
-              className="inline-flex h-7 items-center gap-1 rounded bg-white px-2.5 font-medium text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100"
+              className="inline-flex h-6 items-center gap-1 rounded-[7px] bg-[var(--control-bg)] px-2 font-medium hover:bg-[#7272AB] hover:text-[#FCFCFC]"
             >
               <CheckIcon className="size-3" /> Accept
             </button>
             <button
               type="button"
               onClick={() => editor.chain().focus().rejectSelectedChange().run()}
-              className="inline-flex h-7 items-center gap-1 rounded bg-white px-2.5 font-medium text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50"
+              className="inline-flex h-6 items-center gap-1 rounded-[7px] bg-[var(--control-bg)] px-2 font-medium hover:bg-[#7899D4] hover:text-[#000000]"
             >
               <XIcon className="size-3" /> Reject
             </button>
             <button
               type="button"
               onClick={() => editor.chain().focus().acceptAllChanges().run()}
-              className="inline-flex h-7 items-center gap-1 rounded bg-emerald-600 px-2.5 font-medium text-white hover:bg-emerald-700"
+              className="inline-flex h-6 items-center gap-1 rounded-[7px] bg-[#7272AB] px-2 font-medium text-[#FCFCFC] hover:opacity-90"
             >
               <CheckCheckIcon className="size-3" /> Accept all
             </button>
             <button
               type="button"
               onClick={() => editor.chain().focus().rejectAllChanges().run()}
-              className="inline-flex h-7 items-center gap-1 rounded bg-rose-600 px-2.5 font-medium text-white hover:bg-rose-700"
+              className="inline-flex h-6 items-center gap-1 rounded-[7px] bg-[var(--control-bg)] px-2 font-medium hover:bg-[var(--ws-surface-hover)]"
             >
               <XCircleIcon className="size-3" /> Reject all
             </button>
@@ -71,9 +67,9 @@ export const ReviewToolbar = () => {
           <button
             type="button"
             onClick={() => setIsSuggesting(false)}
-            className="ml-1 rounded px-2 py-0.5 font-medium text-slate-700 hover:bg-white/70"
+            className="ml-1 rounded-[7px] px-2 py-0.5 font-medium text-[var(--ws-text-secondary)] hover:bg-[var(--ws-surface-hover)] hover:text-[var(--ws-text)]"
           >
-            Switch to Editing
+            Done
           </button>
         )}
       </div>

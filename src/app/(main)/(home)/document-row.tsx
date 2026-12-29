@@ -26,10 +26,10 @@ export const ExpiryBadge = ({ createdAt, expiresAt }: { createdAt: number; expir
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium',
-        expiry.tone === 'neutral' && 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
-        expiry.tone === 'warning' && 'bg-amber-100 text-amber-800',
-        (expiry.tone === 'urgent' || expiry.tone === 'expired') && 'bg-rose-100 text-rose-700',
+        'inline-flex items-center gap-1 rounded-[8px] border px-2 py-0.5 text-[10.5px] font-medium',
+        expiry.tone === 'neutral' && 'border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] text-[var(--ws-text-secondary)]',
+        expiry.tone === 'warning' && 'border-[#7899D4]/40 bg-[var(--accent-secondary-soft)] text-[#7899D4]',
+        (expiry.tone === 'urgent' || expiry.tone === 'expired') && 'border-[#7899D4]/70 bg-[var(--accent-secondary-soft)] text-[#7899D4]',
       )}
     >
       <ClockIcon className="size-3" />
@@ -41,17 +41,21 @@ export const ExpiryBadge = ({ createdAt, expiresAt }: { createdAt: number; expir
 const KindBadge = ({ kind, language }: { kind?: DocumentSummary['kind']; language?: string }) => {
   if (kind === 'json') {
     return (
-      <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-amber-800">JSON</span>
+      <span className="ml-2 rounded-[7px] border border-[#7899D4]/40 bg-[var(--accent-secondary-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#7899D4]">
+        JSON
+      </span>
     );
   }
   if (kind === 'markdown') {
     return (
-      <span className="ml-2 rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-indigo-800">MD</span>
+      <span className="ml-2 rounded-[7px] border border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--ws-text-secondary)]">
+        MD
+      </span>
     );
   }
   if (kind === 'code') {
     return (
-      <span className="ml-2 rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-slate-800">
+      <span className="ml-2 rounded-[7px] border border-[#7272AB]/40 bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--ws-text)]">
         {language || 'CODE'}
       </span>
     );
@@ -85,32 +89,32 @@ export const DocumentRow = ({ document, onChanged, isTrashedView }: DocumentRowP
     <TableRow onClick={onRowClick} className={cn(!isTrashedView && 'cursor-pointer')}>
       <TableCell className="w-[50px]">
         {document.kind === 'json' ? (
-          <FileJsonIcon className="size-6 text-amber-600" />
+          <FileJsonIcon className="size-5 text-[#7899D4]" />
         ) : document.kind === 'markdown' ? (
-          <FileTextIcon className="size-6 text-indigo-600" />
+          <FileTextIcon className="size-5 text-[var(--ws-text-secondary)]" />
         ) : document.kind === 'code' ? (
-          <FileCode2Icon className="size-6 text-slate-700" />
+          <FileCode2Icon className="size-5 text-[#7272AB]" />
         ) : (
-          <SiGoogledocs className="size-6 fill-blue-500" />
+          <SiGoogledocs className="size-5 fill-[var(--ws-text-secondary)]" />
         )}
       </TableCell>
 
-      <TableCell className="font-medium md:w-[40%]">
+      <TableCell className="font-medium text-[var(--ws-text)] md:w-[40%]">
         <span className="inline-flex flex-wrap items-center gap-1.5">
           {!isTrashedView && (
             <button
               type="button"
               aria-label="Toggle star"
               onClick={(e) => void onStarClick(e)}
-              className="text-slate-300 hover:text-amber-500"
+              className="text-[var(--ws-text-muted)] transition-colors duration-150 hover:text-[#7899D4]"
             >
-              <StarIcon className={cn('size-3.5', document.isStarred && 'fill-amber-400 text-amber-500')} />
+              <StarIcon className={cn('size-3.5', document.isStarred && 'fill-[#7899D4] text-[#7899D4]')} />
             </button>
           )}
           <span>{document.title}</span>
           <KindBadge kind={document.kind} language={document.language} />
           {document.folder && (
-            <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+            <span className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--ws-text-secondary)]">
               <FolderIcon className="size-2.5" />
               {document.folder}
             </span>

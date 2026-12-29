@@ -17,10 +17,6 @@ export const SearchInput = () => {
     setValue(search);
   }, [search]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setValue(e.target.value);
-  };
-
   const handleClear = () => {
     setValue('');
     void setSearch('');
@@ -35,15 +31,15 @@ export const SearchInput = () => {
 
   return (
     <div className="flex min-w-0 flex-1 items-center justify-center">
-      <form onSubmit={handleSubmit} className="relative w-full max-w-[720px]">
+      <form onSubmit={handleSubmit} className="relative w-full max-w-[560px]">
         <Input
           type="search"
           ref={inputRef}
           value={value}
-          onChange={handleChange}
-          placeholder="Search"
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="Search documents…"
           aria-label="Search documents"
-          className="h-10 w-full rounded-full border-none bg-[#f0f4f8] pl-10 pr-10 placeholder:text-neutral-800 focus:bg-white focus-visible:shadow-[0_1px_1px_0_rgba(65,_69,_73,_0.3),_0_1px_3px_1px_rgba(65,_69,_73,_0.15)] focus-visible:ring-0 sm:h-[48px] sm:px-14 md:text-base"
+          className="h-9 w-full rounded-[11px] border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] pl-9 pr-9 text-[13px] text-[var(--ws-text)] shadow-none placeholder:text-[var(--ws-text-muted)] focus-visible:border-[#7272AB] focus-visible:ring-2 focus-visible:ring-[#7272AB]/20"
         />
 
         <Button
@@ -51,9 +47,9 @@ export const SearchInput = () => {
           variant="ghost"
           size="icon"
           aria-label="Search"
-          className="absolute left-1 top-1/2 -translate-y-1/2 rounded-full sm:left-3 [&_svg]:size-4 sm:[&_svg]:size-5"
+          className="absolute left-0.5 top-1/2 size-8 -translate-y-1/2 rounded-[9px] text-[var(--ws-text-muted)] hover:bg-transparent hover:text-[var(--ws-text)]"
         >
-          <SearchIcon />
+          <SearchIcon className="size-3.5" />
         </Button>
 
         {value && (
@@ -63,9 +59,9 @@ export const SearchInput = () => {
             size="icon"
             aria-label="Clear search"
             onClick={handleClear}
-            className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full sm:right-3 [&_svg]:size-4 sm:[&_svg]:size-5"
+            className="absolute right-0.5 top-1/2 size-8 -translate-y-1/2 rounded-[9px] text-[var(--ws-text-muted)] hover:bg-transparent hover:text-[var(--ws-text)]"
           >
-            <XIcon />
+            <XIcon className="size-3.5" />
           </Button>
         )}
       </form>

@@ -60,28 +60,28 @@ export const FootnotesPanel = () => {
   };
 
   return (
-    <section className="mx-auto mt-4 w-full max-w-[816px] rounded-md border-t border-slate-300 bg-white/90 px-6 py-3 shadow-sm print:border-t print:shadow-none">
+    <section className="mx-auto mt-4 w-full max-w-[816px] rounded-[16px] border border-[var(--ws-border)] bg-[var(--ws-surface)] px-6 py-4 text-[var(--ws-text)] shadow-sm print:border-t print:bg-white print:text-black print:shadow-none">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ws-text-muted)]">
           {pageSettings.notePlacement === 'endnote' ? 'Endnotes' : 'Footnotes'}
         </span>
         <button
           type="button"
           onClick={() => updatePageSettings({ notePlacement: pageSettings.notePlacement === 'endnote' ? 'footnote' : 'endnote' })}
-          className="text-[11px] font-medium text-indigo-600 hover:underline print:hidden"
+          className="text-[11px] font-medium text-[#7899D4] hover:underline print:hidden"
         >
           Switch to {pageSettings.notePlacement === 'endnote' ? 'Footnotes' : 'Endnotes'}
         </button>
       </div>
 
-      <ol className="space-y-1.5 text-xs">
+      <ol className="space-y-2 text-xs">
         {orderedNoteIds.map((id, idx) => (
           <li key={id} className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => jumpBack(id)}
               title="Jump back to reference"
-              className="shrink-0 font-mono text-[11px] font-bold text-indigo-700 hover:underline"
+              className="shrink-0 font-mono text-[11px] font-bold text-[#7899D4] hover:underline"
             >
               [{idx + 1}]
             </button>
@@ -90,9 +90,15 @@ export const FootnotesPanel = () => {
               value={noteMap.get(id) ?? ''}
               onChange={(e) => updateNoteText(id, e.target.value)}
               placeholder="Write footnote text..."
-              className="h-7 flex-1 text-xs"
+              className="h-8 flex-1 rounded-[9px] text-xs"
             />
-            <Button type="button" variant="ghost" size="icon" className="size-7 text-rose-500 print:hidden" onClick={() => removeNote(id)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 rounded-[9px] text-[#7899D4] hover:bg-[var(--accent-secondary-soft)] print:hidden"
+              onClick={() => removeNote(id)}
+            >
               <Trash2Icon className="size-3.5" />
             </Button>
           </li>

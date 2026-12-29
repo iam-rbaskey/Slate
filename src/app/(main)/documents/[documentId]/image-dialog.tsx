@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { ThemedSelect } from '@/components/ui/themed-select';
 import type { ImageBorderStyle, ImageWrapMode } from '@/extensions/enhanced-image';
 import { uploadImageToStorage } from '@/lib/image-compress';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/plans';
@@ -147,33 +148,35 @@ export const ImageSettingsDialog = ({ open, onOpenChange }: ImageDialogProps) =>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="font-medium text-slate-700">Text wrapping</label>
-              <select
+              <label className="font-medium">Text wrapping</label>
+              <ThemedSelect
+                ariaLabel="Text wrapping"
                 value={wrap}
-                onChange={(e) => setWrap(e.target.value as ImageWrapMode)}
-                className="h-9 w-full rounded-md border bg-white px-2 text-xs"
-              >
-                <option value="inline">In line with text</option>
-                <option value="left">Wrap left (float)</option>
-                <option value="right">Wrap right (float)</option>
-                <option value="center">Centered block</option>
-                <option value="behind">Behind text</option>
-                <option value="front">In front of text</option>
-              </select>
+                onValueChange={(v) => setWrap(v as ImageWrapMode)}
+                options={[
+                  { value: 'inline', label: 'In line with text' },
+                  { value: 'left', label: 'Wrap left (float)' },
+                  { value: 'right', label: 'Wrap right (float)' },
+                  { value: 'center', label: 'Centered block' },
+                  { value: 'behind', label: 'Behind text' },
+                  { value: 'front', label: 'In front of text' },
+                ]}
+              />
             </div>
 
             <div className="space-y-1">
-              <label className="font-medium text-slate-700">Border & shadow</label>
-              <select
+              <label className="font-medium">Border &amp; shadow</label>
+              <ThemedSelect
+                ariaLabel="Border and shadow"
                 value={borderStyle}
-                onChange={(e) => setBorderStyle(e.target.value as ImageBorderStyle)}
-                className="h-9 w-full rounded-md border bg-white px-2 text-xs"
-              >
-                <option value="none">None</option>
-                <option value="thin">Thin border</option>
-                <option value="rounded">Rounded corners</option>
-                <option value="shadow">Drop shadow</option>
-              </select>
+                onValueChange={(v) => setBorderStyle(v as ImageBorderStyle)}
+                options={[
+                  { value: 'none', label: 'None' },
+                  { value: 'thin', label: 'Thin border' },
+                  { value: 'rounded', label: 'Rounded corners' },
+                  { value: 'shadow', label: 'Drop shadow' },
+                ]}
+              />
             </div>
           </div>
 

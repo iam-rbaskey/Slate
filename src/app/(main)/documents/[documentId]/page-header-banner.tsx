@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { ThemedSelect } from '@/components/ui/themed-select';
 import { computeDocumentStats } from '@/lib/exporters';
 import { cn } from '@/lib/utils';
 import { useEditorStore } from '@/store/use-editor-store';
@@ -15,9 +16,9 @@ import { COVER_PRESETS, type DocStatus, PAGE_ICON_PRESETS } from '@/types/page-s
 import { useDocument } from './document-context';
 
 const STATUS_BADGES: Record<Exclude<DocStatus, ''>, { label: string; className: string }> = {
-  draft: { label: 'Draft', className: 'bg-slate-100 text-slate-700' },
-  review: { label: 'In Review', className: 'bg-amber-100 text-amber-800' },
-  final: { label: 'Final', className: 'bg-emerald-100 text-emerald-800' },
+  draft: { label: 'Draft', className: 'border border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] text-[var(--ws-text-secondary)]' },
+  review: { label: 'In Review', className: 'border border-[#7899D4]/40 bg-[var(--accent-secondary-soft)] text-[#7899D4]' },
+  final: { label: 'Final', className: 'border border-[#7272AB]/40 bg-[var(--accent-soft)] text-[var(--ws-text)]' },
 };
 
 export const PageHeaderBanner = () => {
@@ -52,13 +53,13 @@ export const PageHeaderBanner = () => {
     <div className="mx-auto mb-2 w-full max-w-[816px] print:hidden">
       {/* Cover Banner */}
       {coverStyle && (
-        <div style={coverStyle} className="group relative h-28 w-full rounded-t-lg shadow-sm">
-          <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition group-hover:opacity-100">
+        <div style={coverStyle} className="group relative h-28 w-full rounded-[16px] shadow-sm">
+          <div className="absolute right-2.5 top-2.5 flex gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              className="h-6 px-2 text-[10px]"
+              className="h-7 rounded-[8px] px-2.5 text-[11px]"
               onClick={() => updatePageSettings({ coverPreset: '', coverUrl: '' })}
             >
               Remove cover
@@ -68,14 +69,14 @@ export const PageHeaderBanner = () => {
       )}
 
       {/* Subtle Controls & Properties Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-1.5 text-[11px] text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-1.5 text-[13.5px] text-[var(--ws-text-muted)]">
         <div className="flex flex-wrap items-center gap-1.5">
           {pageSettings.pageIcon && (
             <button
               type="button"
               title="Click to clear icon"
               onClick={() => updatePageSettings({ pageIcon: '' })}
-              className="mr-1 rounded px-1 text-lg leading-none hover:bg-slate-200"
+              className="mr-1 rounded-[8px] px-1 text-lg leading-none hover:bg-[var(--ws-surface-hover)]"
             >
               {pageSettings.pageIcon}
             </button>
@@ -84,7 +85,10 @@ export const PageHeaderBanner = () => {
           {/* Icon Picker */}
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <button type="button" className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-slate-200/70">
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 rounded-[8px] px-2 py-0.5 transition-colors duration-150 hover:bg-[var(--ws-surface-hover)] hover:text-[var(--ws-text)]"
+              >
                 <SmileIcon className="size-3" /> {pageSettings.pageIcon ? 'Icon' : 'Add icon'}
               </button>
             </DropdownMenuTrigger>
@@ -94,7 +98,7 @@ export const PageHeaderBanner = () => {
                   key={emoji}
                   type="button"
                   onClick={() => updatePageSettings({ pageIcon: emoji })}
-                  className="rounded p-1 text-base hover:bg-slate-100"
+                  className="rounded-[8px] p-1 text-base hover:bg-[var(--ws-surface-hover)]"
                 >
                   {emoji}
                 </button>
@@ -105,7 +109,10 @@ export const PageHeaderBanner = () => {
           {/* Cover Picker */}
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <button type="button" className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-slate-200/70">
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 rounded-[8px] px-2 py-0.5 transition-colors duration-150 hover:bg-[var(--ws-surface-hover)] hover:text-[var(--ws-text)]"
+              >
                 <ImageIcon className="size-3" /> {coverStyle ? 'Cover' : 'Add cover'}
               </button>
             </DropdownMenuTrigger>
@@ -118,8 +125,8 @@ export const PageHeaderBanner = () => {
                     title={preset.label}
                     onClick={() => updatePageSettings({ coverPreset: preset.id, coverUrl: '' })}
                     className={cn(
-                      'h-8 rounded border text-[9px] font-medium',
-                      pageSettings.coverPreset === preset.id && 'ring-2 ring-indigo-500',
+                      'h-8 rounded-[9px] border border-[var(--ws-border)] text-[10px] font-medium text-[var(--ws-text)]',
+                      pageSettings.coverPreset === preset.id && 'ring-2 ring-[#7272AB]',
                     )}
                     style={preset.css ? { background: preset.css } : undefined}
                   >
@@ -130,26 +137,29 @@ export const PageHeaderBanner = () => {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <span className="text-slate-300">|</span>
+          <span className="text-[var(--ws-border-strong)]">|</span>
 
           {/* Status Selector */}
-          <select
-            aria-label="Document status"
+          <ThemedSelect
+            ariaLabel="Document status"
             value={pageSettings.docStatus}
-            onChange={(e) => updatePageSettings({ docStatus: e.target.value as DocStatus })}
+            onValueChange={(v) => updatePageSettings({ docStatus: v as DocStatus })}
             className={cn(
-              'h-5 rounded-full border-none px-2 text-[10px] font-semibold focus:outline-none',
-              pageSettings.docStatus ? STATUS_BADGES[pageSettings.docStatus].className : 'bg-slate-100 text-slate-500',
+              'h-6 w-auto min-w-[92px] rounded-[7px] px-2 text-[10.5px] font-medium',
+              pageSettings.docStatus
+                ? STATUS_BADGES[pageSettings.docStatus].className
+                : 'border border-[var(--ws-border)] bg-[var(--control-bg)] text-[var(--ws-text-muted)]',
             )}
-          >
-            <option value="">No status</option>
-            <option value="draft">Draft</option>
-            <option value="review">In Review</option>
-            <option value="final">Final</option>
-          </select>
+            options={[
+              { value: '', label: 'No status' },
+              { value: 'draft', label: 'Draft' },
+              { value: 'review', label: 'In Review' },
+              { value: 'final', label: 'Final' },
+            ]}
+          />
 
           {doc.folder && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+            <span className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--ws-text-secondary)]">
               <FolderIcon className="size-2.5" /> {doc.folder}
             </span>
           )}
@@ -158,15 +168,15 @@ export const PageHeaderBanner = () => {
           {pageSettings.tags.map((tag) => (
             <span
               key={tag}
-              className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700"
+              className="inline-flex items-center gap-1 rounded-[8px] border border-[#7272AB]/35 bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--ws-text)]"
             >
-              <TagIcon className="size-2.5" />
+              <TagIcon className="size-2.5 text-[#7272AB]" />
               {tag}
               <button
                 type="button"
                 aria-label={`Remove tag ${tag}`}
                 onClick={() => updatePageSettings({ tags: pageSettings.tags.filter((t) => t !== tag) })}
-                className="hover:text-rose-600"
+                className="opacity-70 hover:text-[#7899D4] hover:opacity-100"
               >
                 <XIcon className="size-2.5" />
               </button>
@@ -184,20 +194,20 @@ export const PageHeaderBanner = () => {
               }}
               onBlur={() => setShowTagInput(false)}
               placeholder="Add tag..."
-              className="h-5 w-24 px-1.5 text-[10px]"
+              className="h-6 w-24 rounded-[8px] px-2 text-[10.5px]"
             />
           ) : (
             <button
               type="button"
               onClick={() => setShowTagInput(true)}
-              className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 hover:bg-slate-200/70"
+              className="inline-flex items-center gap-0.5 rounded-[8px] px-2 py-0.5 transition-colors duration-150 hover:bg-[var(--ws-surface-hover)] hover:text-[var(--ws-text)]"
             >
               <PlusIcon className="size-2.5" /> Tag
             </button>
           )}
         </div>
 
-        <span className="hidden shrink-0 text-[10px] text-slate-400 sm:inline">
+        <span className="hidden shrink-0 text-[10.5px] text-[var(--ws-text-muted)] sm:inline">
           Updated {formatDistanceToNow(new Date(doc.updatedAt), { addSuffix: true })} · {readingMinutes} min read
         </span>
       </div>

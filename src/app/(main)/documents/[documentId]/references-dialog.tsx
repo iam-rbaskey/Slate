@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { ThemedSelect } from '@/components/ui/themed-select';
 import { cn } from '@/lib/utils';
 import { useEditorStore } from '@/store/use-editor-store';
 import { type CitationItem, type CitationStyle, formatCitationFull, formatCitationInline } from '@/types/page-settings';
@@ -136,16 +137,18 @@ export const ReferencesDialog = ({ open, onOpenChange }: ReferencesDialogProps) 
           <div className="space-y-4 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="flex items-center gap-2">
-                <span className="font-medium text-slate-700">Citation style:</span>
-                <select
+                <span className="font-medium">Citation style:</span>
+                <ThemedSelect
+                  ariaLabel="Citation style"
                   value={style}
-                  onChange={(e) => updatePageSettings({ citationStyle: e.target.value as CitationStyle })}
-                  className="h-8 rounded border bg-white px-2 text-xs"
-                >
-                  <option value="apa">APA 7th</option>
-                  <option value="mla">MLA 9th</option>
-                  <option value="chicago">Chicago</option>
-                </select>
+                  onValueChange={(v) => updatePageSettings({ citationStyle: v as CitationStyle })}
+                  className="w-32"
+                  options={[
+                    { value: 'apa', label: 'APA 7th' },
+                    { value: 'mla', label: 'MLA 9th' },
+                    { value: 'chicago', label: 'Chicago' },
+                  ]}
+                />
               </label>
 
               <Button type="button" size="sm" onClick={insertBibliography} disabled={citations.length === 0}>
@@ -161,15 +164,16 @@ export const ReferencesDialog = ({ open, onOpenChange }: ReferencesDialogProps) 
                 className="h-8 text-xs"
               />
               <Input value={year} onChange={(e) => setYear(e.target.value)} placeholder="Year" className="h-8 text-xs" />
-              <select
+              <ThemedSelect
+                ariaLabel="Source type"
                 value={type}
-                onChange={(e) => setType(e.target.value as CitationItem['type'])}
-                className="h-8 rounded border bg-white px-2 text-xs"
-              >
-                <option value="book">Book</option>
-                <option value="journal">Journal Article</option>
-                <option value="website">Website</option>
-              </select>
+                onValueChange={(v) => setType(v as CitationItem['type'])}
+                options={[
+                  { value: 'book', label: 'Book' },
+                  { value: 'journal', label: 'Journal Article' },
+                  { value: 'website', label: 'Website' },
+                ]}
+              />
               <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className="col-span-2 h-8 text-xs" />
               <Input value={source} onChange={(e) => setSource(e.target.value)} placeholder="Publisher / Journal" className="h-8 text-xs" />
               <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="URL (optional)" className="col-span-2 h-8 text-xs" />

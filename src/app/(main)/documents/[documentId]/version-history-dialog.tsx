@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { DiffStatBar, DiffViewer } from '@/components/diff-viewer';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ThemedSelect } from '@/components/ui/themed-select';
 import { formatUnifiedDiff } from '@/lib/diff';
 import { getDocumentPath } from '@/lib/document-url';
 import { createDocument, getVersionDiff, getVersionFull, restoreVersion, updateVersionMeta } from '@/lib/documents-api';
@@ -272,41 +273,41 @@ export const VersionHistoryDialog = () => {
           <div className="flex min-h-0 flex-col gap-2.5 overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-slate-50 px-3 py-2">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <label className="flex items-center gap-1.5">
-                  <span className="text-muted-foreground">From</span>
-                  <select
-                    aria-label="Previous version"
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[var(--ws-text-muted)]">From</span>
+                  <ThemedSelect
+                    ariaLabel="Previous version"
                     value={fromId}
-                    onChange={(e) => setFromId(e.target.value)}
-                    className="rounded border bg-white px-2 py-1 text-xs font-medium"
-                  >
-                    <option value="empty">Empty document</option>
-                    {versions.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        v{v.versionNumber} — {v.label || v.message.slice(0, 22)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onValueChange={setFromId}
+                    className="h-7 w-44"
+                    options={[
+                      { value: 'empty', label: 'Empty document' },
+                      ...versions.map((v) => ({
+                        value: v.id,
+                        label: `v${v.versionNumber} — ${v.label || v.message.slice(0, 22)}`,
+                      })),
+                    ]}
+                  />
+                </div>
 
-                <span className="text-muted-foreground">→</span>
+                <span className="text-[var(--ws-text-muted)]">→</span>
 
-                <label className="flex items-center gap-1.5">
-                  <span className="text-muted-foreground">To</span>
-                  <select
-                    aria-label="Selected version"
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[var(--ws-text-muted)]">To</span>
+                  <ThemedSelect
+                    ariaLabel="Selected version"
                     value={toId}
-                    onChange={(e) => setToId(e.target.value)}
-                    className="rounded border bg-white px-2 py-1 text-xs font-medium"
-                  >
-                    <option value="current">Current version</option>
-                    {versions.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        v{v.versionNumber} — {v.label || v.message.slice(0, 22)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onValueChange={setToId}
+                    className="h-7 w-44"
+                    options={[
+                      { value: 'current', label: 'Current version' },
+                      ...versions.map((v) => ({
+                        value: v.id,
+                        label: `v${v.versionNumber} — ${v.label || v.message.slice(0, 22)}`,
+                      })),
+                    ]}
+                  />
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">

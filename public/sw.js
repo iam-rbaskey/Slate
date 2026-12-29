@@ -1,4 +1,4 @@
-const CACHE_NAME = 'slate-shell-v1';
+const CACHE_NAME = 'slate-shell-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -26,16 +26,27 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // Network-first for navigations & dynamic assets, falling back to cache offline.
+  const isStatic = url.pathname.startsWith('/_next/static/') || url.pathname === '/slate_logo.png' || url.pathname === '/manifest.json';
+  const isAppNavigation = req.mode === 'navigate' || url.pathname === '/' || url.pathname.startsWith('/documents/');
+
+  // Network-first with offline cache fallback for documents, home, and static bundles.
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res.ok && (url.pathname.startsWith('/_next/static/') || url.pathname === '/slate_logo.png')) {
+        if (res.ok && (isStatic || isAppNavigation)) {
           const clone = res.clone();
           void caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
         }
         return res;
       })
-      .catch(() => caches.match(req)),
+      .catch(async () => {
+        const cached = await caches.match(req);
+        if (cached) return cached;
+        if (isAppNavigation) {
+          const home = await caches.match('/');
+          if (home) return home;
+        }
+        return Response.error();
+      }),
   );
 });

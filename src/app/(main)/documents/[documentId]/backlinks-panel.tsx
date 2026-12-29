@@ -36,16 +36,16 @@ export const BacklinksPanel = () => {
   if (backlinks.length === 0) return null;
 
   return (
-    <section className="mx-auto mt-4 w-full max-w-[816px] rounded-md border bg-slate-50/70 px-5 py-3 text-xs dark:border-slate-700 dark:bg-slate-900 print:hidden">
-      <div className="mb-2 flex items-center gap-1.5 font-semibold uppercase tracking-wide text-slate-500">
-        <Link2Icon className="size-3.5" /> Linked from
+    <section className="mx-auto mt-4 w-full max-w-[816px] rounded-[16px] border border-[var(--ws-border)] bg-[var(--ws-surface)] px-5 py-3.5 text-xs text-[var(--ws-text)] shadow-sm print:hidden">
+      <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ws-text-muted)]">
+        <Link2Icon className="size-3.5 text-[#7272AB]" /> Linked from
       </div>
       <div className="flex flex-wrap gap-2">
         {backlinks.map((item) => (
           <Link
             key={item.id}
             href={getDocumentPath(item)}
-            className="inline-flex items-center gap-1 rounded-md border bg-white px-2.5 py-1 font-medium text-indigo-700 hover:border-indigo-400 dark:bg-slate-800 dark:text-indigo-300"
+            className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] px-2.5 py-1 font-medium text-[var(--ws-text)] transition-colors duration-150 hover:border-[#7272AB]/60 hover:bg-[var(--accent-soft)]"
           >
             {item.title}
             <ArrowUpRightIcon className="size-3" />

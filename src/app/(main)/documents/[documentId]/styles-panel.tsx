@@ -5,6 +5,7 @@ import { PaletteIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { ThemedSelect } from '@/components/ui/themed-select';
 import { FONT_OPTIONS } from '@/lib/google-fonts';
 import { type DocumentStyles, STYLE_PRESETS, type StyleDefinition } from '@/types/page-settings';
 
@@ -70,18 +71,12 @@ export const StylesDialog = ({ open, onOpenChange }: StylesDialogProps) => {
               <div key={key} className="grid grid-cols-2 items-center gap-2 rounded-md border bg-slate-50/70 p-2.5 sm:grid-cols-5">
                 <span className="col-span-2 text-xs font-semibold text-slate-800 sm:col-span-1">{label}</span>
 
-                <select
-                  aria-label={`${label} font`}
+                <ThemedSelect
+                  ariaLabel={`${label} font`}
                   value={def.fontFamily ?? 'Inter'}
-                  onChange={(e) => updateKey(key, { fontFamily: e.target.value })}
-                  className="h-8 rounded border bg-white px-2 text-xs"
-                >
-                  {FONT_OPTIONS.slice(0, 12).map((f) => (
-                    <option key={f.value} value={f.value}>
-                      {f.label}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={(v) => updateKey(key, { fontFamily: v })}
+                  options={FONT_OPTIONS.slice(0, 12).map((f) => ({ value: f.value, label: f.label, style: { fontFamily: f.value } }))}
+                />
 
                 <Input
                   aria-label={`${label} size`}

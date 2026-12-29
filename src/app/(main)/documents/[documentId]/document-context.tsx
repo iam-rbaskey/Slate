@@ -6,13 +6,61 @@ import { toast } from 'sonner';
 import { useDebounce } from '@/hooks/use-debounce';
 import { getDocumentPath } from '@/lib/document-url';
 import { listVersions, saveVersion, updateDocument } from '@/lib/documents-api';
-import { clearOfflinePatch, getOfflinePatch, saveOfflinePatch } from '@/lib/offline-store';
+import { cacheDocumentSnapshot, clearOfflinePatch, getOfflinePatch, saveOfflinePatch } from '@/lib/offline-store';
 import { AUTO_VERSION_IDLE_MS } from '@/lib/plans';
 import { useEditorStore } from '@/store/use-editor-store';
 import type { DocumentVersionSummary, LocalDocument } from '@/types/document';
 import { type PageSettings, mergePageSettings } from '@/types/page-settings';
 
 export type SaveStatus = 'saved' | 'saving' | 'offline' | 'error';
+export type NavTab = 'home' | 'file' | 'edit' | 'insert' | 'format' | 'view' | 'document' | 'version' | 'help';
+export type ContextPanelId =
+  | 'font'
+  | 'paragraph'
+  | 'colors'
+  | 'styles'
+  | 'link'
+  | 'export'
+  | 'templates'
+  | 'rename'
+  | 'trash'
+  | 'find'
+  | 'case'
+  | 'table'
+  | 'image'
+  | 'code'
+  | 'layout-blocks'
+  | 'references'
+  | 'visuals'
+  | 'breaks'
+  | 'covers'
+  | 'lists'
+  | 'display'
+  | 'zoom'
+  | 'outline'
+  | 'structure'
+  | 'page-setup'
+  | 'headers'
+  | 'stats'
+  | 'save-revision'
+  | 'versions'
+  | 'compare'
+  | 'shortcuts'
+  | 'formats';
+
+const DEFAULT_PANEL_FOR_TAB: Record<NavTab, ContextPanelId> = {
+  home: 'font',
+  file: 'export',
+  edit: 'find',
+  insert: 'table',
+  format: 'font',
+  view: 'display',
+  document: 'page-setup',
+  version: 'versions',
+  help: 'shortcuts',
+};
+
+const WORKSPACE_STORAGE_KEY = 'slate:ws-layout-v4';
 
 interface DocumentPatch {
   title?: string;
@@ -36,9 +84,12 @@ interface DocumentContextValue {
   totalPages: number;
   setTotalPages: (pages: number) => void;
   showRuler: boolean;
-  showOutline: boolean;
   showFormattingMarks: boolean;
   focusMode: boolean;
+  activeNavTab: NavTab;
+  activeContextPanel: ContextPanelId;
+  isContextPanelOpen: boolean;
+  rightPanelWidth: number;
   isHistoryOpen: boolean;
   isFindOpen: boolean;
   isPageSetupOpen: boolean;
@@ -52,6 +103,13 @@ interface DocumentContextValue {
   isDrawingOpen: boolean;
   isImageOptionsOpen: boolean;
   isSnippetsOpen: boolean;
+  isPdfExportOpen: boolean;
+  selectNavTab: (tab: NavTab, defaultPanel?: ContextPanelId) => void;
+  setActiveContextPanel: (panel: ContextPanelId) => void;
+  setIsContextPanelOpen: (open: boolean) => void;
+  setRightPanelWidth: (width: number) => void;
+  openVersionsCompare: () => void;
+  resetWorkspace: () => void;
   openHistory: () => void;
   setIsHistoryOpen: (open: boolean) => void;
   setIsFindOpen: (open: boolean) => void;
@@ -66,9 +124,9 @@ interface DocumentContextValue {
   setIsDrawingOpen: (open: boolean) => void;
   setIsImageOptionsOpen: (open: boolean) => void;
   setIsSnippetsOpen: (open: boolean) => void;
+  setIsPdfExportOpen: (open: boolean) => void;
   setZoom: (zoom: number) => void;
   setShowRuler: (show: boolean) => void;
-  setShowOutline: (show: boolean) => void;
   setShowFormattingMarks: (show: boolean) => void;
   setFocusMode: (focus: boolean) => void;
   updatePageSettings: (patch: Partial<PageSettings>) => void;
@@ -95,9 +153,15 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
   const [zoom, setZoom] = useState(100);
   const [totalPages, setTotalPages] = useState(1);
   const [showRuler, setShowRuler] = useState(true);
-  const [showOutline, setShowOutline] = useState(false);
   const [showFormattingMarks, setShowFormattingMarks] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+
+  // Default: Home tab active -> Text & Font properties open on the right.
+  const [activeNavTab, setActiveNavTab] = useState<NavTab>('home');
+  const [activeContextPanel, setActiveContextPanelState] = useState<ContextPanelId>('font');
+  const [isContextPanelOpen, setIsContextPanelOpen] = useState(true);
+  const [rightPanelWidth, setRightPanelWidthState] = useState(328);
+
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isFindOpen, setIsFindOpen] = useState(false);
   const [isPageSetupOpen, setIsPageSetupOpen] = useState(false);
@@ -111,13 +175,77 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
   const [isDrawingOpen, setIsDrawingOpen] = useState(false);
   const [isImageOptionsOpen, setIsImageOptionsOpen] = useState(false);
   const [isSnippetsOpen, setIsSnippetsOpen] = useState(false);
+  const [isPdfExportOpen, setIsPdfExportOpen] = useState(false);
 
   const pendingPatchRef = useRef<DocumentPatch>({});
   const dirtyForVersionRef = useRef<{ title: string; content: string; leftMargin: number; rightMargin: number; message?: string } | null>(
     null,
   );
   const isRecordingVersionRef = useRef(false);
+  const pendingHydrationContentRef = useRef<string | null>(null);
   const storageKey = `slate:page-settings:${initialDocument.id}`;
+  const editorInstance = useEditorStore((state) => state.editor);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { width?: number };
+      if (typeof saved.width === 'number' && saved.width >= 208 && saved.width <= 540) {
+        setRightPanelWidthState(saved.width);
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+  }, []);
+
+  const selectNavTab = useCallback((tab: NavTab, defaultPanel?: ContextPanelId) => {
+    setActiveNavTab(tab);
+    setActiveContextPanelState(defaultPanel ?? DEFAULT_PANEL_FOR_TAB[tab]);
+    setIsContextPanelOpen(true);
+  }, []);
+
+  const setActiveContextPanel = useCallback((panel: ContextPanelId) => {
+    setActiveContextPanelState(panel);
+    setIsContextPanelOpen(true);
+  }, []);
+
+  const setRightPanelWidth = useCallback((width: number) => {
+    const clamped = Math.max(208, Math.min(540, Math.round(width)));
+    setRightPanelWidthState(clamped);
+    try {
+      window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify({ width: clamped }));
+    } catch {
+      // Ignore storage errors.
+    }
+  }, []);
+
+  const setIsSuggesting = useCallback((enabled: boolean) => {
+    setIsSuggestingState(enabled);
+    const editor = useEditorStore.getState().editor;
+    if (editor) {
+      editor.commands.setSuggestingMode(enabled);
+    }
+  }, []);
+
+  const openVersionsCompare = useCallback(() => {
+    setActiveNavTab('version');
+    setActiveContextPanelState('compare');
+    setIsContextPanelOpen(true);
+  }, []);
+
+  const resetWorkspace = useCallback(() => {
+    setActiveNavTab('home');
+    setActiveContextPanelState('font');
+    setIsContextPanelOpen(true);
+    setRightPanelWidthState(328);
+    setShowRuler(true);
+    try {
+      window.localStorage.removeItem(WORKSPACE_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
+  }, []);
 
   // Hydrate page settings from localStorage if DB page_settings column is empty/pre-migration.
   useEffect(() => {
@@ -133,33 +261,92 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
     }
   }, [initialDocument.pageSettings, storageKey]);
 
-  const setIsSuggesting = useCallback((enabled: boolean) => {
-    setIsSuggestingState(enabled);
-    const editor = useEditorStore.getState().editor;
-    if (editor) {
-      editor.commands.setSuggestingMode(enabled);
-    }
-  }, []);
+  const syncQueuedPatch = useCallback(
+    async (notify = true) => {
+      const queued = await getOfflinePatch(initialDocument.id);
+      if (!queued || Object.keys(queued.patch).length === 0) return false;
+      try {
+        const updated = await updateDocument(initialDocument.id, queued.patch);
+        await clearOfflinePatch(initialDocument.id);
+        await cacheDocumentSnapshot(updated);
+        setDocument(updated);
+        setSaveStatus('saved');
+        setIsOffline(false);
+        if (notify) toast.success('Back online — synced your offline edits.');
+        return true;
+      } catch {
+        setSaveStatus('offline');
+        return false;
+      }
+    },
+    [initialDocument.id],
+  );
 
-  // Track connectivity & auto-flush IndexedDB offline queue on reconnect.
+  // Cache document snapshot and hydrate any unsynced local edits on load.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    setIsOffline(!window.navigator.onLine);
+    let cancelled = false;
 
-    const handleOnline = async () => {
-      setIsOffline(false);
+    const initOffline = async () => {
+      const online = window.navigator.onLine;
+      setIsOffline(!online);
       const queued = await getOfflinePatch(initialDocument.id);
-      if (queued) {
-        try {
-          const updated = await updateDocument(initialDocument.id, queued.patch);
-          setDocument(updated);
-          await clearOfflinePatch(initialDocument.id);
-          setSaveStatus('saved');
-          toast.success('Back online — synced your offline changes.');
-        } catch {
+      if (cancelled) return;
+
+      if (queued && Object.keys(queued.patch).length > 0) {
+        const merged: LocalDocument = {
+          ...initialDocument,
+          ...(queued.patch.title !== undefined ? { title: queued.patch.title } : {}),
+          ...(queued.patch.content !== undefined ? { content: queued.patch.content } : {}),
+          ...(queued.patch.leftMargin !== undefined ? { leftMargin: queued.patch.leftMargin } : {}),
+          ...(queued.patch.rightMargin !== undefined ? { rightMargin: queued.patch.rightMargin } : {}),
+        };
+        setDocument(merged);
+        if (queued.patch.leftMargin !== undefined) setLeftMarginState(queued.patch.leftMargin);
+        if (queued.patch.rightMargin !== undefined) setRightMarginState(queued.patch.rightMargin);
+        if (queued.patch.pageSettings) {
+          setPageSettings((prev) => mergePageSettings({ ...prev, ...queued.patch.pageSettings }));
+        }
+        if (queued.patch.content !== undefined) {
+          const ed = useEditorStore.getState().editor;
+          if (ed && !ed.isDestroyed) {
+            ed.commands.setContent(queued.patch.content, { emitUpdate: false });
+          } else {
+            pendingHydrationContentRef.current = queued.patch.content;
+          }
+        }
+        if (online) {
+          await syncQueuedPatch(true);
+        } else {
           setSaveStatus('offline');
         }
+      } else {
+        await cacheDocumentSnapshot(initialDocument);
+        if (!online) setSaveStatus('offline');
       }
+    };
+
+    void initOffline();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialDocument, syncQueuedPatch]);
+
+  // Apply deferred offline content once the Tiptap editor finishes mounting.
+  useEffect(() => {
+    if (!editorInstance || pendingHydrationContentRef.current === null) return;
+    const html = pendingHydrationContentRef.current;
+    pendingHydrationContentRef.current = null;
+    editorInstance.commands.setContent(html, { emitUpdate: false });
+    useEditorStore.getState().notifyChange();
+  }, [editorInstance]);
+
+  // Listen to browser online/offline transitions.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => {
+      setIsOffline(false);
+      void syncQueuedPatch(true);
     };
     const handleOffline = () => {
       setIsOffline(true);
@@ -172,7 +359,7 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [initialDocument.id]);
+  }, [syncQueuedPatch]);
 
   // Global keyboard shortcuts for Find & Replace and Shortcuts modal.
   useEffect(() => {
@@ -190,6 +377,7 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
   }, []);
 
   const refreshVersions = useCallback(async () => {
+    if (typeof window !== 'undefined' && !window.navigator.onLine) return;
     try {
       const response = await listVersions(initialDocument.id);
       setVersions(response.versions);
@@ -205,6 +393,7 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
   const flushVersionSnapshot = useCallback(async () => {
     const pending = dirtyForVersionRef.current;
     if (!pending || isRecordingVersionRef.current) return;
+    if (typeof window !== 'undefined' && !window.navigator.onLine) return;
 
     dirtyForVersionRef.current = null;
     isRecordingVersionRef.current = true;
@@ -250,15 +439,33 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       if (patch.rightMargin !== undefined) delete pendingPatchRef.current.rightMargin;
       if (patch.pageSettings !== undefined) delete pendingPatchRef.current.pageSettings;
 
+      // Always keep local state immediately consistent offline or online.
+      setDocument((prev) => ({
+        ...prev,
+        ...(patch.title !== undefined ? { title: patch.title } : {}),
+        ...(patch.content !== undefined ? { content: patch.content } : {}),
+        ...(patch.leftMargin !== undefined ? { leftMargin: patch.leftMargin } : {}),
+        ...(patch.rightMargin !== undefined ? { rightMargin: patch.rightMargin } : {}),
+        updatedAt: Date.now(),
+      }));
+
+      // If offline, write straight to IndexedDB without failing a network request.
+      if (typeof window !== 'undefined' && !window.navigator.onLine) {
+        await saveOfflinePatch(initialDocument.id, patch as Record<string, unknown>);
+        setIsOffline(true);
+        setSaveStatus('offline');
+        return;
+      }
+
       setSaveStatus('saving');
       try {
         const updated = await updateDocument(initialDocument.id, patch);
         await clearOfflinePatch(initialDocument.id);
+        await cacheDocumentSnapshot(updated);
         setDocument(updated);
         setSaveStatus('saved');
         setIsOffline(false);
 
-        // Keep Option B title slug in sync in the URL bar without reloading the editor.
         if (patch.title !== undefined && updated.publicId && typeof window !== 'undefined') {
           const nextPath = getDocumentPath(updated);
           if (window.location.pathname !== nextPath) {
@@ -282,15 +489,11 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
           };
           scheduleVersionSnapshot();
         }
-      } catch (error) {
-        if (typeof window !== 'undefined' && !window.navigator.onLine) {
-          await saveOfflinePatch(initialDocument.id, patch as Record<string, unknown>);
-          setIsOffline(true);
-          setSaveStatus('offline');
-          return;
-        }
-        setSaveStatus('error');
-        toast.error(error instanceof Error ? error.message : 'Failed to save document.');
+      } catch {
+        // Network loss or transient backend error: persist safely locally for automatic sync.
+        await saveOfflinePatch(initialDocument.id, patch as Record<string, unknown>);
+        setIsOffline(typeof window !== 'undefined' && !window.navigator.onLine);
+        setSaveStatus('offline');
       }
     },
     [initialDocument.id, scheduleVersionSnapshot],
@@ -307,10 +510,16 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
   const scheduleSave = useCallback(
     (patch: DocumentPatch) => {
       pendingPatchRef.current = { ...pendingPatchRef.current, ...patch };
-      setSaveStatus(isOffline ? 'offline' : 'saving');
+      // Mirror immediately to localStorage/IDB when offline so edits survive refresh/tab close.
+      if (typeof window !== 'undefined' && !window.navigator.onLine) {
+        setSaveStatus('offline');
+        void saveOfflinePatch(initialDocument.id, patch as Record<string, unknown>);
+      } else {
+        setSaveStatus('saving');
+      }
       flushPendingPatch();
     },
-    [flushPendingPatch, isOffline],
+    [flushPendingPatch, initialDocument.id],
   );
 
   const updatePageSettings = useCallback(
@@ -350,6 +559,7 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
     setRightMarginState(doc.rightMargin);
     setVersions(nextVersions);
     setSaveStatus('saved');
+    void cacheDocumentSnapshot(doc);
 
     const editor = useEditorStore.getState().editor;
     if (editor) {
@@ -393,9 +603,12 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       totalPages,
       setTotalPages,
       showRuler,
-      showOutline,
       showFormattingMarks,
       focusMode,
+      activeNavTab,
+      activeContextPanel,
+      isContextPanelOpen,
+      rightPanelWidth,
       isHistoryOpen,
       isFindOpen,
       isPageSetupOpen,
@@ -409,6 +622,13 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       isDrawingOpen,
       isImageOptionsOpen,
       isSnippetsOpen,
+      isPdfExportOpen,
+      selectNavTab,
+      setActiveContextPanel,
+      setIsContextPanelOpen,
+      setRightPanelWidth,
+      openVersionsCompare,
+      resetWorkspace,
       openHistory,
       setIsHistoryOpen,
       setIsFindOpen,
@@ -423,9 +643,9 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       setIsDrawingOpen,
       setIsImageOptionsOpen,
       setIsSnippetsOpen,
+      setIsPdfExportOpen,
       setZoom,
       setShowRuler,
-      setShowOutline,
       setShowFormattingMarks,
       setFocusMode,
       updatePageSettings,
@@ -450,9 +670,12 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       zoom,
       totalPages,
       showRuler,
-      showOutline,
       showFormattingMarks,
       focusMode,
+      activeNavTab,
+      activeContextPanel,
+      isContextPanelOpen,
+      rightPanelWidth,
       isHistoryOpen,
       isFindOpen,
       isPageSetupOpen,
@@ -466,6 +689,12 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       isDrawingOpen,
       isImageOptionsOpen,
       isSnippetsOpen,
+      isPdfExportOpen,
+      selectNavTab,
+      setActiveContextPanel,
+      setRightPanelWidth,
+      openVersionsCompare,
+      resetWorkspace,
       openHistory,
       updatePageSettings,
       setTitleLocal,

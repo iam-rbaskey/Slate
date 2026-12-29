@@ -115,12 +115,12 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
 
   const borderStyleClass =
     pageSettings.pageBorder === 'thin'
-      ? 'border border-slate-700'
+      ? 'border border-[#2F2F2F]/60'
       : pageSettings.pageBorder === 'double'
-        ? 'border-4 border-double border-slate-700'
+        ? 'border-4 border-double border-[#2F2F2F]'
         : pageSettings.pageBorder === 'accent'
-          ? 'border-2 border-indigo-500 ring-1 ring-inset ring-indigo-200'
-          : 'border border-[#c7c7c7]';
+          ? 'border-2 border-[#7272AB]'
+          : 'border border-[var(--ws-border)]';
 
   const editor = useEditor({
     content: initialContent,
@@ -205,14 +205,14 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
           `padding-right: ${rightMargin}px`,
           `padding-top: ${pageSettings.headerText || pageSettings.firstPageHeader ? pageSettings.topMargin + 28 : pageSettings.topMargin}px`,
           `padding-bottom: ${pageSettings.footerText || pageSettings.showPageNumbers ? pageSettings.bottomMargin + 28 : pageSettings.bottomMargin}px`,
-          `background-color: ${pageSettings.darkPageCanvas ? '#1e293b' : pageSettings.pageColor}`,
+          `background-color: ${pageSettings.darkPageCanvas ? '#2F2F2F' : pageSettings.pageColor === '#ffffff' ? '#FCFCFC' : pageSettings.pageColor}`,
           pageSettings.columns > 1 ? `column-count: ${pageSettings.columns}; column-gap: 32px` : '',
           pageSettings.hangingIndent > 0 ? `text-indent: -${pageSettings.hangingIndent}px` : '',
         ]
           .filter(Boolean)
           .join('; '),
         class: cn(
-          'focus:outline-none print:border-0 flex flex-col cursor-text shadow-sm',
+          'focus:outline-none print:border-0 print:rounded-none print:shadow-none flex flex-col cursor-text rounded-[6px]',
           borderStyleClass,
           showFormattingMarks && 'show-formatting-marks',
           pageSettings.darkPageCanvas && 'dark-page-canvas',
@@ -286,24 +286,25 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
   const scale = zoom / 100;
 
   return (
-    <div className="size-full overflow-x-auto bg-[#f9fbfd] px-4 dark:bg-slate-950 print:overflow-visible print:bg-white print:p-0">
+    <div className="w-full overflow-x-auto bg-transparent px-4 print:overflow-visible print:bg-white print:p-0">
       <style>{scopedStylesCss}</style>
 
       {showRuler && (
-        <div className="mx-auto flex justify-center gap-2">
+        <div className="mx-auto flex justify-center">
           <div className="hidden w-6 shrink-0 lg:block" />
           <Ruler />
         </div>
       )}
 
-      <div className="mx-auto flex justify-center gap-2 py-4 print:w-full print:min-w-0 print:py-0">
+      <div className="mx-auto flex justify-center pb-4 pt-0 print:w-full print:min-w-0 print:py-0">
         {showRuler && <VerticalRuler height={measuredHeight} scale={scale} />}
 
         <div
           ref={sheetRef}
-          className="slate-doc-canvas relative shrink-0 print:!transform-none"
+          className="slate-doc-canvas relative shrink-0 rounded-[6px] print:!transform-none print:rounded-none print:!shadow-none"
           style={{
             width: `${pageWidth}px`,
+            boxShadow: 'var(--paper-shadow)',
             marginRight: scale !== 1 ? `${(scale - 1) * pageWidth}px` : undefined,
             transform: scale !== 1 ? `scale(${scale})` : undefined,
             transformOrigin: 'top left',
@@ -321,11 +322,14 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
               updatePageSettings(pageSettings.differentFirstPage ? { firstPageHeader: e.target.value } : { headerText: e.target.value })
             }
             placeholder="Click to add header..."
-            className="absolute inset-x-0 top-0 z-[3] h-7 bg-transparent text-center text-xs text-slate-400 opacity-0 transition hover:opacity-100 focus:opacity-100 focus:outline-none print:opacity-100"
+            className={cn(
+              'absolute inset-x-0 top-0 z-[3] h-7 bg-transparent text-center text-xs text-slate-400 opacity-0 transition hover:opacity-100 focus:opacity-100 focus:outline-none print:placeholder:text-transparent',
+              !(pageSettings.headerText || pageSettings.firstPageHeader) && 'print:hidden',
+              (pageSettings.headerText || pageSettings.firstPageHeader) && 'opacity-100 print:opacity-100',
+            )}
             style={{
               paddingLeft: leftMargin,
               paddingRight: rightMargin,
-              opacity: pageSettings.headerText || pageSettings.firstPageHeader ? 1 : undefined,
             }}
           />
 
@@ -365,7 +369,10 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
 
           {/* Click-to-edit page footer with real Page X of Y */}
           <div
-            className="absolute inset-x-0 bottom-0 z-[3] flex items-center justify-between py-1.5 text-xs text-slate-500"
+            className={cn(
+              'absolute inset-x-0 bottom-0 z-[3] flex items-center justify-between py-1.5 text-xs text-slate-500',
+              !(pageSettings.footerText || pageSettings.firstPageFooter || pageSettings.showPageNumbers) && 'print:hidden',
+            )}
             style={{ paddingLeft: leftMargin, paddingRight: rightMargin }}
           >
             <input
@@ -376,8 +383,11 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
                 updatePageSettings(pageSettings.differentFirstPage ? { firstPageFooter: e.target.value } : { footerText: e.target.value })
               }
               placeholder="Click to add footer..."
-              className="flex-1 bg-transparent text-xs text-slate-500 opacity-0 transition hover:opacity-100 focus:opacity-100 focus:outline-none print:opacity-100"
-              style={{ opacity: pageSettings.footerText || pageSettings.firstPageFooter ? 1 : undefined }}
+              className={cn(
+                'flex-1 bg-transparent text-xs text-slate-500 opacity-0 transition hover:opacity-100 focus:opacity-100 focus:outline-none print:placeholder:text-transparent',
+                !(pageSettings.footerText || pageSettings.firstPageFooter) && 'print:hidden',
+                (pageSettings.footerText || pageSettings.firstPageFooter) && 'opacity-100 print:opacity-100',
+              )}
             />
             {pageSettings.showPageNumbers && <span className="shrink-0 font-medium">Page 1 of {totalPages}</span>}
           </div>

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { ThemedSelect } from '@/components/ui/themed-select';
 import {
   type AutoCorrectRule,
   DEFAULT_AUTOCORRECT_RULES,
@@ -297,17 +298,15 @@ export const ProofingDialog = ({ open, onOpenChange }: ProofingDialogProps) => {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <select
+              <ThemedSelect
+                ariaLabel="Target language"
                 value={targetLang}
-                onChange={(e) => setTargetLang(e.target.value)}
-                className="h-9 flex-1 rounded border bg-white px-2"
-              >
-                {['Spanish', 'French', 'German', 'Hindi', 'Japanese', 'Portuguese', 'Chinese (Simplified)', 'Arabic'].map((lang) => (
-                  <option key={lang} value={lang}>
-                    {lang}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setTargetLang}
+                className="flex-1"
+                options={['Spanish', 'French', 'German', 'Hindi', 'Japanese', 'Portuguese', 'Chinese (Simplified)', 'Arabic'].map(
+                  (lang) => ({ value: lang, label: lang }),
+                )}
+              />
               <Button type="button" size="sm" onClick={() => void copyTranslationPrompt()}>
                 Copy for Translation
               </Button>

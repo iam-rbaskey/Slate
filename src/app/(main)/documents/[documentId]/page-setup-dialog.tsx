@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { ThemedSelect } from '@/components/ui/themed-select';
 import { cn } from '@/lib/utils';
 import {
   DEFAULT_PAGE_SETTINGS,
@@ -59,61 +60,59 @@ export const PageSetupDialog = () => {
         {tab === 'layout' && (
           <div className="flex flex-col gap-3 text-xs">
             <div className="grid grid-cols-2 gap-3">
-              <label className="flex flex-col gap-1 font-medium">
-                Paper Size
-                <select
+              <div className="flex flex-col gap-1 font-medium">
+                <span>Paper Size</span>
+                <ThemedSelect
+                  ariaLabel="Paper size"
                   value={pageSettings.paperSize}
-                  onChange={(e) => updatePageSettings({ paperSize: e.target.value as PaperSize })}
-                  className="h-9 rounded-md border bg-white px-2 text-xs"
-                >
-                  {Object.entries(PAPER_DIMENSIONS).map(([key, cfg]) => (
-                    <option key={key} value={key}>
-                      {cfg.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onValueChange={(v) => updatePageSettings({ paperSize: v as PaperSize })}
+                  options={Object.entries(PAPER_DIMENSIONS).map(([key, cfg]) => ({ value: key, label: cfg.label }))}
+                />
+              </div>
 
-              <label className="flex flex-col gap-1 font-medium">
-                Orientation
-                <select
+              <div className="flex flex-col gap-1 font-medium">
+                <span>Orientation</span>
+                <ThemedSelect
+                  ariaLabel="Orientation"
                   value={pageSettings.orientation}
-                  onChange={(e) => updatePageSettings({ orientation: e.target.value as PageOrientation })}
-                  className="h-9 rounded-md border bg-white px-2 text-xs"
-                >
-                  <option value="portrait">Portrait</option>
-                  <option value="landscape">Landscape</option>
-                </select>
-              </label>
+                  onValueChange={(v) => updatePageSettings({ orientation: v as PageOrientation })}
+                  options={[
+                    { value: 'portrait', label: 'Portrait' },
+                    { value: 'landscape', label: 'Landscape' },
+                  ]}
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <label className="flex flex-col gap-1 font-medium">
-                Columns
-                <select
-                  value={pageSettings.columns}
-                  onChange={(e) => updatePageSettings({ columns: Number(e.target.value) as 1 | 2 | 3 })}
-                  className="h-9 rounded-md border bg-white px-2 text-xs"
-                >
-                  <option value={1}>1 Column</option>
-                  <option value={2}>2 Columns</option>
-                  <option value={3}>3 Columns</option>
-                </select>
-              </label>
+              <div className="flex flex-col gap-1 font-medium">
+                <span>Columns</span>
+                <ThemedSelect
+                  ariaLabel="Columns"
+                  value={String(pageSettings.columns)}
+                  onValueChange={(v) => updatePageSettings({ columns: Number(v) as 1 | 2 | 3 })}
+                  options={[
+                    { value: '1', label: '1 Column' },
+                    { value: '2', label: '2 Columns' },
+                    { value: '3', label: '3 Columns' },
+                  ]}
+                />
+              </div>
 
-              <label className="flex flex-col gap-1 font-medium">
-                Page Border
-                <select
+              <div className="flex flex-col gap-1 font-medium">
+                <span>Page Border</span>
+                <ThemedSelect
+                  ariaLabel="Page border"
                   value={pageSettings.pageBorder}
-                  onChange={(e) => updatePageSettings({ pageBorder: e.target.value as PageBorderStyle })}
-                  className="h-9 rounded-md border bg-white px-2 text-xs"
-                >
-                  <option value="none">None</option>
-                  <option value="thin">Thin Box</option>
-                  <option value="double">Double Border</option>
-                  <option value="accent">Accent Frame</option>
-                </select>
-              </label>
+                  onValueChange={(v) => updatePageSettings({ pageBorder: v as PageBorderStyle })}
+                  options={[
+                    { value: 'none', label: 'None' },
+                    { value: 'thin', label: 'Thin Box' },
+                    { value: 'double', label: 'Double Border' },
+                    { value: 'accent', label: 'Accent Frame' },
+                  ]}
+                />
+              </div>
             </div>
 
             <div>

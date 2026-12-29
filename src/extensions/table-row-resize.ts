@@ -114,7 +114,7 @@ export const TableRowResizeExtension = Extension.create({
               guide.style.width = `${row.getBoundingClientRect().width}px`;
               guide.style.top = `${event.clientY}px`;
               guide.style.height = '2px';
-              guide.style.backgroundColor = '#4f46e5';
+              guide.style.backgroundColor = '#7272AB';
               guide.style.pointerEvents = 'none';
               guide.style.zIndex = '60';
               document.body.appendChild(guide);

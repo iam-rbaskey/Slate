@@ -1,5 +1,8 @@
 import { Table, TableCell, TableHeader } from '@tiptap/extension-table';
 
+export type TableTheme = 'default' | 'striped' | 'minimal' | 'accent' | 'gridless';
+export type TableBorderStyle = 'solid' | 'dashed' | 'dotted' | 'double' | 'none';
+
 const cellAttributes = {
   backgroundColor: {
     default: null,
@@ -19,7 +22,7 @@ const cellAttributes = {
   },
   borderColor: {
     default: null,
-    parseHTML: (element: HTMLElement) => element.getAttribute('data-border-color') || null,
+    parseHTML: (element: HTMLElement) => element.getAttribute('data-border-color') || element.style.borderColor || null,
     renderHTML: (attributes: Record<string, unknown>) => {
       const color = attributes.borderColor as string | null;
       return color ? { 'data-border-color': color, style: `border-color: ${color}` } : {};
@@ -31,8 +34,17 @@ const cellAttributes = {
     renderHTML: (attributes: Record<string, unknown>) => {
       const width = attributes.borderWidth as string | null;
       if (!width) return {};
-      if (width === '0') return { 'data-border-width': '0', style: 'border-style: none' };
-      return { 'data-border-width': width, style: `border-width: ${width}px; border-style: solid` };
+      if (width === '0') return { 'data-border-width': '0', style: 'border-width: 0px; border-style: none' };
+      return { 'data-border-width': width, style: `border-width: ${width}px` };
+    },
+  },
+  borderStyle: {
+    default: null,
+    parseHTML: (element: HTMLElement) => element.getAttribute('data-border-style') || null,
+    renderHTML: (attributes: Record<string, unknown>) => {
+      const style = attributes.borderStyle as TableBorderStyle | null;
+      if (!style) return {};
+      return { 'data-border-style': style, style: `border-style: ${style}` };
     },
   },
   cellPadding: {
@@ -45,8 +57,6 @@ const cellAttributes = {
   },
 };
 
-export type TableTheme = 'default' | 'striped' | 'minimal' | 'accent' | 'gridless';
-
 export const CustomTable = Table.extend({
   addAttributes() {
     return {
@@ -58,6 +68,14 @@ export const CustomTable = Table.extend({
           const theme = (attributes.tableTheme as TableTheme | null) || 'default';
           if (theme === 'default') return {};
           return { 'data-table-theme': theme };
+        },
+      },
+      tableWidth: {
+        default: '100%',
+        parseHTML: (element: HTMLElement) => element.getAttribute('data-table-width') || '100%',
+        renderHTML: (attributes: Record<string, unknown>) => {
+          const width = (attributes.tableWidth as string | null) || '100%';
+          return { 'data-table-width': width, style: `width: ${width}` };
         },
       },
     };

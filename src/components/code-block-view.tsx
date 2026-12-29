@@ -5,6 +5,7 @@ import { CheckIcon, CopyIcon, Wand2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { ThemedSelect } from '@/components/ui/themed-select';
 import { CODE_LANGUAGES } from '@/lib/code-languages';
 
 export const CodeBlockView = ({ node, updateAttributes, editor, getPos }: NodeViewProps) => {
@@ -43,18 +44,13 @@ export const CodeBlockView = ({ node, updateAttributes, editor, getPos }: NodeVi
         contentEditable={false}
         className="flex items-center justify-between gap-2 border-b border-slate-800 bg-slate-900 px-3 py-1.5 text-xs text-slate-300"
       >
-        <select
-          aria-label="Code language"
+        <ThemedSelect
+          ariaLabel="Code language"
           value={language}
-          onChange={(e) => updateAttributes({ language: e.target.value })}
-          className="cursor-pointer rounded bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-200 focus:outline-none focus:ring-1 focus:ring-sky-500"
-        >
-          {CODE_LANGUAGES.map((lang) => (
-            <option key={lang.value} value={lang.value}>
-              {lang.label}
-            </option>
-          ))}
-        </select>
+          onValueChange={(v) => updateAttributes({ language: v })}
+          className="h-7 w-36 border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
+          options={CODE_LANGUAGES.map((lang) => ({ value: lang.value, label: lang.label }))}
+        />
 
         <div className="flex items-center gap-1.5">
           {language === 'json' && (
