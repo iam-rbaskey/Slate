@@ -128,7 +128,7 @@ export const PdfExportDialog = ({ open, onOpenChange }: PdfExportDialogProps) =>
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl gap-5 p-6">
+      <DialogContent className="max-w-3xl gap-4 p-4 sm:gap-5 sm:p-6">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-[19px]">
             <FileDownIcon className="size-5 text-[#7272AB]" />
@@ -147,7 +147,7 @@ export const PdfExportDialog = ({ open, onOpenChange }: PdfExportDialogProps) =>
               <Input value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="document" className="h-10 text-[15px]" />
             </label>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <span className="text-[12.5px] font-semibold uppercase tracking-wider text-[var(--ws-text-muted)]">Paper size</span>
                 <ThemedSelect
@@ -172,7 +172,7 @@ export const PdfExportDialog = ({ open, onOpenChange }: PdfExportDialogProps) =>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <span className="text-[12.5px] font-semibold uppercase tracking-wider text-[var(--ws-text-muted)]">Margins</span>
                 <ThemedSelect
@@ -206,7 +206,7 @@ export const PdfExportDialog = ({ open, onOpenChange }: PdfExportDialogProps) =>
             </div>
 
             {marginPreset === 'custom' && (
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {(
                   [
                     ['Top', marginTopPx, setMarginTopPx],
@@ -230,7 +230,7 @@ export const PdfExportDialog = ({ open, onOpenChange }: PdfExportDialogProps) =>
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
               <Toggle label="Header" checked={includeHeader} onChange={setIncludeHeader} />
               <Toggle label="Footer" checked={includeFooter} onChange={setIncludeFooter} />
               <Toggle label="Page numbers" checked={includePageNumbers} onChange={setIncludePageNumbers} />

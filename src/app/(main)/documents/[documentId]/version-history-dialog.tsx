@@ -174,7 +174,7 @@ export const VersionHistoryDialog = () => {
 
   return (
     <Dialog open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
-      <DialogContent className="flex h-[84vh] max-w-6xl flex-col gap-3 p-5">
+      <DialogContent className="flex h-[90dvh] max-w-6xl flex-col gap-3 p-4 sm:h-[84vh] sm:p-5">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <HistoryIcon className="size-5 text-indigo-600" />
@@ -190,7 +190,7 @@ export const VersionHistoryDialog = () => {
 
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 md:grid-cols-[310px_1fr]">
           {/* Version Timeline */}
-          <div className="flex min-h-0 flex-col overflow-hidden rounded-md border bg-slate-50/70">
+          <div className="flex max-h-[32dvh] min-h-0 flex-col overflow-hidden rounded-md border bg-slate-50/70 md:max-h-none">
             <div className="border-b bg-slate-100/80 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
               Saved Versions
             </div>

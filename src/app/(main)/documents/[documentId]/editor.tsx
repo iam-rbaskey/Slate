@@ -76,6 +76,7 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
     setTotalPages,
     showRuler,
     showFormattingMarks,
+    mobilePrintLayout,
   } = useDocument();
 
   const rafRef = useRef<number | null>(null);
@@ -286,22 +287,30 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
   const scale = zoom / 100;
 
   return (
-    <div className="w-full overflow-x-auto bg-transparent px-4 print:overflow-visible print:bg-white print:p-0">
+    <div
+      className={cn(
+        'w-full overflow-x-auto bg-transparent print:overflow-visible print:bg-white print:p-0',
+        mobilePrintLayout ? 'px-2 sm:px-4' : 'px-0 sm:px-4',
+      )}
+    >
       <style>{scopedStylesCss}</style>
 
       {showRuler && (
-        <div className="mx-auto flex justify-center">
+        <div className={cn('mx-auto justify-center', mobilePrintLayout ? 'flex' : 'hidden md:flex')}>
           <div className="hidden w-6 shrink-0 lg:block" />
           <Ruler />
         </div>
       )}
 
-      <div className="mx-auto flex justify-center pb-4 pt-0 print:w-full print:min-w-0 print:py-0">
+      <div className="mx-auto flex justify-center pb-2 pt-0 sm:pb-4 print:w-full print:min-w-0 print:py-0">
         {showRuler && <VerticalRuler height={measuredHeight} scale={scale} />}
 
         <div
           ref={sheetRef}
-          className="slate-doc-canvas relative shrink-0 rounded-[6px] print:!transform-none print:rounded-none print:!shadow-none"
+          className={cn(
+            'slate-doc-canvas relative shrink-0 rounded-[6px] print:!transform-none print:rounded-none print:!shadow-none',
+            !mobilePrintLayout && 'slate-mobile-reflow',
+          )}
           style={{
             width: `${pageWidth}px`,
             boxShadow: 'var(--paper-shadow)',
@@ -325,6 +334,7 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
             className={cn(
               'absolute inset-x-0 top-0 z-[3] h-7 bg-transparent text-center text-xs text-slate-400 opacity-0 transition hover:opacity-100 focus:opacity-100 focus:outline-none print:placeholder:text-transparent',
               !(pageSettings.headerText || pageSettings.firstPageHeader) && 'print:hidden',
+              !(pageSettings.headerText || pageSettings.firstPageHeader) && !mobilePrintLayout && 'hidden md:block',
               (pageSettings.headerText || pageSettings.firstPageHeader) && 'opacity-100 print:opacity-100',
             )}
             style={{
@@ -355,7 +365,10 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
                   key={pageNum}
                   aria-hidden="true"
                   style={{ top: y }}
-                  className="pointer-events-none absolute inset-x-0 z-[2] flex items-center justify-between border-t-2 border-dashed border-slate-300 bg-[#f9fbfd]/70 px-4 py-0.5 text-[10px] font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-950/70 print:hidden"
+                  className={cn(
+                    'pointer-events-none absolute inset-x-0 z-[2] items-center justify-between border-t-2 border-dashed border-slate-300 bg-[#f9fbfd]/70 px-4 py-0.5 text-[10px] font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-950/70 print:hidden',
+                    mobilePrintLayout ? 'flex' : 'hidden md:flex',
+                  )}
                 >
                   <span>{headerForPage || `Page ${pageNum}`}</span>
                   <span>
@@ -372,6 +385,9 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
             className={cn(
               'absolute inset-x-0 bottom-0 z-[3] flex items-center justify-between py-1.5 text-xs text-slate-500',
               !(pageSettings.footerText || pageSettings.firstPageFooter || pageSettings.showPageNumbers) && 'print:hidden',
+              !(pageSettings.footerText || pageSettings.firstPageFooter || pageSettings.showPageNumbers) &&
+                !mobilePrintLayout &&
+                'hidden md:flex',
             )}
             style={{ paddingLeft: leftMargin, paddingRight: rightMargin }}
           >

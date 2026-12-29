@@ -129,11 +129,13 @@ export const LeftToolDock = () => {
 
     if (nextObj && nextObj !== prevAutoContextRef.current) {
       prevAutoContextRef.current = nextObj;
-      setActiveContextPanel(nextObj);
+      if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+        setActiveContextPanel(nextObj);
+      }
     } else if (!nextObj && prevAutoContextRef.current !== null) {
       const leaving = prevAutoContextRef.current;
       prevAutoContextRef.current = null;
-      if (activeContextPanel === leaving) {
+      if (activeContextPanel === leaving && typeof window !== 'undefined' && window.innerWidth >= 768) {
         setActiveContextPanel('font');
       }
     }
@@ -310,7 +312,7 @@ export const LeftToolDock = () => {
 
       <aside
         aria-label={`${TAB_HEADINGS[activeNavTab]} menu`}
-        className="glass-panel flex shrink-0 flex-row items-center gap-1.5 overflow-x-auto border-t px-2.5 py-2 md:w-[248px] md:flex-col md:items-stretch md:justify-between md:overflow-y-auto md:border-r md:border-t-0 md:px-3 md:py-4 print:hidden"
+        className="glass-panel no-scrollbar flex shrink-0 touch-pan-x snap-x flex-row items-center gap-1.5 overflow-x-auto border-t px-2 py-1.5 md:w-[248px] md:flex-col md:items-stretch md:justify-between md:overflow-y-auto md:border-r md:border-t-0 md:px-3 md:py-4 print:hidden"
       >
         <div className="flex flex-row items-center gap-1 md:flex-col md:items-stretch md:gap-1">
           <span className="hidden px-3 pb-2 text-[12.5px] font-semibold uppercase tracking-wider text-[var(--ws-text-muted)] md:block">
@@ -331,7 +333,7 @@ export const LeftToolDock = () => {
                   else item.action?.();
                 }}
                 className={cn(
-                  'relative flex h-11 shrink-0 items-center justify-between gap-2.5 rounded-[11px] px-3 text-left text-[15px] font-medium transition-colors duration-150 md:w-full',
+                  'relative flex h-10 shrink-0 snap-start items-center justify-between gap-2 rounded-[11px] px-2.5 text-left text-[14px] font-medium transition-colors duration-150 md:h-11 md:w-full md:gap-2.5 md:px-3 md:text-[15px]',
                   isSelected
                     ? 'bg-[var(--accent-soft)] font-semibold text-[#7272AB]'
                     : item.danger

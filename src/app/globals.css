@@ -138,6 +138,7 @@
   body {
     background-color: var(--ws-shell);
     color: var(--ws-text);
+    -webkit-tap-highlight-color: transparent;
     transition:
       background-color 200ms ease,
       color 200ms ease;
@@ -424,7 +425,9 @@
 
   .tableWrapper {
     margin: 1.5rem 0;
+    max-width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   &.resize-cursor {
@@ -923,5 +926,64 @@ div[data-radix-popper-content-wrapper] {
   .tiptap .notion-column {
     border: none;
     padding: 0;
+  }
+}
+
+/* Mobile utilities & responsive document reflow (Google Docs-style mobile view) */
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .slate-mobile-reflow {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex: 1 1 100% !important;
+    margin-right: 0 !important;
+    margin-bottom: 0 !important;
+    transform: none !important;
+  }
+
+  .slate-mobile-reflow .tiptap {
+    width: 100% !important;
+    min-height: max(calc(100dvh - 175px), 680px) !important;
+    padding: 22px 18px 48px !important;
+    column-count: 1 !important;
+    text-indent: 0 !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .slate-mobile-reflow .tiptap p {
+    font-size: 16.5px !important;
+    line-height: 1.6 !important;
+  }
+
+  .slate-mobile-reflow .tiptap h1 {
+    font-size: clamp(23px, 6vw, 29px) !important;
+  }
+
+  .slate-mobile-reflow .tiptap h2 {
+    font-size: clamp(19px, 5vw, 24px) !important;
+  }
+
+  .slate-mobile-reflow .tiptap h3 {
+    font-size: clamp(17px, 4.4vw, 20px) !important;
+  }
+
+  .slate-mobile-reflow .tiptap .notion-columns {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .slate-mobile-reflow .tiptap pre {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 }

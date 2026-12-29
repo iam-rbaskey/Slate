@@ -31,6 +31,7 @@ import { StatusBar } from './status-bar';
 import { StylesDialog } from './styles-panel';
 import { SymbolsDialog } from './symbols-dialog';
 import { VersionHistoryDialog } from './version-history-dialog';
+import { WelcomeFeaturesDialog } from './welcome-features-dialog';
 import { WikiLinkMenu } from './wiki-link-menu';
 import { WordCountDialog } from './word-count-dialog';
 import { WorkstationTopChrome } from './workstation-menu';
@@ -75,7 +76,7 @@ const DocumentShell = ({ initialContent }: { initialContent: string }) => {
   return (
     <div
       onContextMenu={handleWindowContextMenu}
-      className="workspace-ambient flex h-screen flex-col overflow-hidden text-[var(--ws-text)] print:block print:h-auto print:overflow-visible print:bg-white print:p-0"
+      className="workspace-ambient flex h-[100dvh] flex-col overflow-hidden text-[var(--ws-text)] print:block print:h-auto print:overflow-visible print:bg-white print:p-0"
     >
       {/* Fixed edge-to-edge top navbar — no floating style bar */}
       {!focusMode && (
@@ -89,7 +90,7 @@ const DocumentShell = ({ initialContent }: { initialContent: string }) => {
         <button
           type="button"
           onClick={() => setFocusMode(false)}
-          className="glass-popover fixed right-4 top-4 z-30 inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-medium text-[var(--ws-text)] print:hidden"
+          className="glass-popover fixed right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-30 inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-medium text-[var(--ws-text)] sm:right-4 sm:top-4 print:hidden"
         >
           <Minimize2Icon className="size-3.5" />
           Exit Focus Mode
@@ -100,7 +101,7 @@ const DocumentShell = ({ initialContent }: { initialContent: string }) => {
       <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row print:block">
         {!focusMode && <LeftToolDock />}
 
-        <main className="min-h-0 min-w-0 flex-1 overflow-auto px-4 pb-16 pt-6 sm:px-6 print:overflow-visible print:bg-white print:p-0">
+        <main className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain px-1.5 pb-4 pt-2 sm:px-6 sm:pb-16 sm:pt-6 print:overflow-visible print:bg-white print:p-0">
           <PageHeaderBanner />
           <Editor initialContent={initialContent} />
           <FootnotesPanel />
@@ -139,6 +140,7 @@ const DocumentShell = ({ initialContent }: { initialContent: string }) => {
       <SnippetsDialog open={isSnippetsOpen} onOpenChange={setIsSnippetsOpen} />
       <WordCountDialog />
       <ShortcutsDialog />
+      <WelcomeFeaturesDialog />
     </div>
   );
 };

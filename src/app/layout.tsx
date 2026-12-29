@@ -16,6 +16,10 @@ const inter = Inter({
 });
 
 export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#fcfcfc' },
     { media: '(prefers-color-scheme: dark)', color: '#000000' },
@@ -25,6 +29,11 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   ...siteConfig,
   manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    title: 'Slate',
+    statusBarStyle: 'default',
+  },
 };
 
 const themeInitScript = `

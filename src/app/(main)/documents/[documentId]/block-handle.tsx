@@ -55,7 +55,7 @@ export const BlockHandle = () => {
   };
 
   return (
-    <div className="absolute -left-8 top-1 z-[4] print:hidden">
+    <div className="absolute -left-8 top-1 z-[4] hidden sm:block print:hidden">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button

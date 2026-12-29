@@ -225,6 +225,7 @@ export const EditorContextMenu = ({ position, onClose }: EditorContextMenuProps)
   };
 
   const flipSubLeft = coords.x + 260 + 210 > (typeof window !== 'undefined' ? window.innerWidth : 1280);
+  const inlineSub = typeof window !== 'undefined' && window.innerWidth < 640;
 
   const rowClass =
     'flex w-full items-center justify-between gap-2 rounded-[9px] px-2.5 py-2 text-left text-[14px] font-medium text-[var(--ws-text)] transition-colors duration-100 hover:bg-[#7272AB] hover:text-[#FCFCFC] disabled:pointer-events-none disabled:opacity-40';
@@ -236,20 +237,34 @@ export const EditorContextMenu = ({ position, onClose }: EditorContextMenuProps)
     );
 
   const renderSubMenu = (id: Exclude<SubMenuId, null>, label: string, icon: React.ReactNode, content: React.ReactNode) => (
-    <div className="relative" onMouseEnter={() => setOpenSub(id)} onMouseLeave={() => setOpenSub(null)}>
+    <div
+      className="relative"
+      onMouseEnter={() => {
+        if (!inlineSub) setOpenSub(id);
+      }}
+      onMouseLeave={() => {
+        if (!inlineSub) setOpenSub(null);
+      }}
+    >
       <button type="button" onClick={() => setOpenSub(openSub === id ? null : id)} className={rowClass}>
         <span className="flex items-center gap-2.5">
           {icon}
           {label}
         </span>
-        <ChevronRightIcon className="size-3.5 opacity-60" />
+        <ChevronRightIcon
+          className={cn('size-3.5 opacity-60 transition-transform duration-150', inlineSub && openSub === id && 'rotate-90')}
+        />
       </button>
 
       {openSub === id && (
         <div
           className={cn(
-            'glass-popover absolute top-[-6px] z-50 w-52 rounded-[14px] p-1.5',
-            flipSubLeft ? 'right-full mr-1.5' : 'left-full ml-1.5',
+            inlineSub
+              ? 'my-1 ml-3 space-y-0.5 rounded-[11px] border border-[var(--ws-border)] bg-[var(--control-bg)] p-1'
+              : cn(
+                  'glass-popover absolute top-[-6px] z-50 w-52 rounded-[14px] p-1.5',
+                  flipSubLeft ? 'right-full mr-1.5' : 'left-full ml-1.5',
+                ),
           )}
         >
           {content}
@@ -266,7 +281,7 @@ export const EditorContextMenu = ({ position, onClose }: EditorContextMenuProps)
       style={{ left: coords.x, top: coords.y }}
       onMouseDown={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
-      className="glass-popover fixed z-[60] w-[264px] select-none rounded-[16px] p-1.5 text-[var(--ws-text)] print:hidden"
+      className="glass-popover fixed z-[60] max-h-[78dvh] w-[min(264px,calc(100vw-24px))] select-none overflow-y-auto overscroll-contain rounded-[16px] p-1.5 text-[var(--ws-text)] sm:overflow-visible print:hidden"
     >
       {/* Quick inline formatting strip */}
       <div className="mb-1 flex items-center justify-between gap-0.5 rounded-[10px] bg-[var(--control-bg)] p-1">

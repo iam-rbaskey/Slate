@@ -85,7 +85,7 @@ import {
 } from '@/lib/documents-api';
 import { exportHtmlToDocx, exportHtmlToOdt } from '@/lib/docx-io';
 import { computeDocumentStats, htmlToRtf } from '@/lib/exporters';
-import { FONT_OPTIONS, ensureGoogleFontLoaded } from '@/lib/google-fonts';
+import { FONT_OPTIONS, ensureGoogleFontLoaded, getFontDisplayLabel } from '@/lib/google-fonts';
 import { uploadImageToStorage } from '@/lib/image-compress';
 import { htmlToMarkdown } from '@/lib/importers';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/plans';
@@ -201,12 +201,77 @@ const SwitchRow = ({ label, checked, onChange }: { label: string; checked: boole
   </label>
 );
 
+function matchFontValue(raw: string): string {
+  const clean = raw.trim();
+  if (!clean) return '';
+  const primary = clean.replace(/["']/g, '').split(',')[0].trim().toLowerCase();
+  const match = FONT_OPTIONS.find(
+    (f) =>
+      f.value === clean || f.label.toLowerCase() === primary || f.value.replace(/["']/g, '').split(',')[0].trim().toLowerCase() === primary,
+  );
+  return match ? match.value : clean;
+}
+
 const FontPanel = () => {
   const editor = useEditorStore((state) => state.editor);
-  useEditorStore((state) => state.version);
+  const version = useEditorStore((state) => state.version);
+  const { pageSettings } = useDocument();
   const [selectionColor, updateSelectionColor] = useSelectionColor();
 
-  const activeFont = String(editor?.getAttributes('textStyle').fontFamily || 'Inter');
+  const resolvedFont = useMemo(() => {
+    void version;
+    const ds = pageSettings.documentStyles;
+    const fallbackForNode = (nodeTypeName: string, level?: number): string => {
+      if (nodeTypeName === 'codeBlock') return 'JetBrains Mono';
+      if (nodeTypeName === 'heading' && level === 1) return ds.h1.fontFamily || ds.normal.fontFamily || 'Inter';
+      if (nodeTypeName === 'heading' && level === 2) return ds.h2.fontFamily || ds.normal.fontFamily || 'Inter';
+      if (nodeTypeName === 'heading' && level === 3) return ds.h3.fontFamily || ds.normal.fontFamily || 'Inter';
+      if (nodeTypeName === 'blockquote') return ds.quote.fontFamily || 'Georgia';
+      return ds.normal.fontFamily || 'Inter';
+    };
+
+    if (!editor || editor.isDestroyed) {
+      return { value: matchFontValue(ds.normal.fontFamily || 'Inter'), placeholder: 'Select font…', customFont: null as string | null };
+    }
+
+    const { from, to, empty, $from } = editor.state.selection;
+    if (!empty) {
+      const found = new Set<string>();
+      editor.state.doc.nodesBetween(from, to, (node, pos) => {
+        if (!node.isText || !node.textContent) return;
+        const mark = node.marks.find((m) => m.type.name === 'textStyle');
+        const explicit = typeof mark?.attrs?.fontFamily === 'string' ? mark.attrs.fontFamily.trim() : '';
+        if (explicit) {
+          found.add(matchFontValue(explicit));
+        } else {
+          const parent = editor.state.doc.resolve(pos).parent;
+          const level = typeof parent.attrs?.level === 'number' ? parent.attrs.level : undefined;
+          found.add(matchFontValue(fallbackForNode(parent.type.name, level)));
+        }
+      });
+
+      if (found.size > 1) {
+        return { value: '', placeholder: 'Mixed fonts', customFont: null as string | null };
+      }
+      if (found.size === 1) {
+        const single = Array.from(found)[0];
+        const inPresets = FONT_OPTIONS.some((f) => f.value === single);
+        return { value: single, placeholder: 'Select font…', customFont: inPresets ? null : single };
+      }
+    }
+
+    const storedMark = editor.state.storedMarks?.find((m) => m.type.name === 'textStyle');
+    const storedFont = typeof storedMark?.attrs?.fontFamily === 'string' ? storedMark.attrs.fontFamily.trim() : '';
+    const attrFont = String(editor.getAttributes('textStyle').fontFamily || '').trim();
+    const raw =
+      storedFont ||
+      attrFont ||
+      fallbackForNode($from.parent.type.name, typeof $from.parent.attrs?.level === 'number' ? $from.parent.attrs.level : undefined);
+    const matched = matchFontValue(raw);
+    const inPresets = FONT_OPTIONS.some((f) => f.value === matched);
+    return { value: matched, placeholder: 'Select font…', customFont: inPresets || !matched ? null : matched };
+  }, [editor, version, pageSettings.documentStyles]);
+
   const rawSize = String(editor?.getAttributes('textStyle').fontSize || '18px');
   const numericSize = Number.parseInt(rawSize, 10) || 18;
   const activeStyle = editor?.isActive('heading', { level: 1 })
@@ -239,10 +304,17 @@ const FontPanel = () => {
     else if (style === 'code') editor.chain().focus().toggleCodeBlock().run();
   };
 
-  const fontOptions = useMemo(
-    () => FONT_OPTIONS.slice(0, 20).map((f) => ({ value: f.value, label: f.label, style: { fontFamily: f.value } })),
-    [],
-  );
+  const fontOptions = useMemo(() => {
+    const base = FONT_OPTIONS.map((f) => ({ value: f.value, label: f.label, style: { fontFamily: f.value } }));
+    if (resolvedFont.customFont && !base.some((f) => f.value === resolvedFont.customFont)) {
+      base.unshift({
+        value: resolvedFont.customFont,
+        label: getFontDisplayLabel(resolvedFont.customFont),
+        style: { fontFamily: resolvedFont.customFont },
+      });
+    }
+    return base;
+  }, [resolvedFont.customFont]);
 
   return (
     <div className="space-y-6 p-5">
@@ -250,7 +322,8 @@ const FontPanel = () => {
         <SectionLabel>Typeface</SectionLabel>
         <ThemedSelect
           ariaLabel="Font family"
-          value={activeFont}
+          value={resolvedFont.value}
+          placeholder={resolvedFont.placeholder}
           onValueChange={(val) => {
             ensureGoogleFontLoaded(val);
             editor?.chain().focus().setFontFamily(val).run();
@@ -1590,11 +1663,23 @@ const CoversPanel = () => {
 };
 
 const DisplayPanel = () => {
-  const { showRuler, setShowRuler, showFormattingMarks, setShowFormattingMarks, pageSettings, updatePageSettings, setFocusMode } =
-    useDocument();
+  const {
+    showRuler,
+    setShowRuler,
+    showFormattingMarks,
+    setShowFormattingMarks,
+    mobilePrintLayout,
+    setMobilePrintLayout,
+    pageSettings,
+    updatePageSettings,
+    setFocusMode,
+  } = useDocument();
   return (
     <div className="space-y-3 p-5">
       <SectionLabel>Display</SectionLabel>
+      <div className="md:hidden">
+        <SwitchRow label="Print layout (full page width)" checked={mobilePrintLayout} onChange={setMobilePrintLayout} />
+      </div>
       <SwitchRow label="Rulers" checked={showRuler} onChange={setShowRuler} />
       <SwitchRow label="Formatting marks (¶)" checked={showFormattingMarks} onChange={setShowFormattingMarks} />
       <SwitchRow
@@ -2432,20 +2517,26 @@ export const RightPanelDock = () => {
       </div>
 
       <div className="fixed inset-0 z-40 md:hidden print:hidden">
-        <div className="fixed inset-0 bg-[#000000]/30" onClick={() => setIsContextPanelOpen(false)} />
-        <aside className="glass-popover fixed inset-y-0 right-0 z-50 flex w-[min(340px,calc(100vw-20px))] flex-col border-l">
-          <header className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--ws-border)] px-5">
-            <span className="text-[16px] font-semibold text-[var(--ws-text)]">{PANEL_TITLES[activeContextPanel]}</span>
+        <div className="fixed inset-0 bg-[#000000]/35" onClick={() => setIsContextPanelOpen(false)} />
+        <aside
+          aria-label={PANEL_TITLES[activeContextPanel]}
+          className="glass-popover fixed inset-x-0 bottom-0 z-50 flex max-h-[76dvh] flex-col rounded-t-[22px] border-t pb-[env(safe-area-inset-bottom)] shadow-2xl"
+        >
+          <div className="flex shrink-0 justify-center pb-0.5 pt-2">
+            <span aria-hidden="true" className="h-1 w-10 rounded-full bg-[var(--ws-border-strong)]" />
+          </div>
+          <header className="flex h-11 shrink-0 items-center justify-between border-b border-[var(--ws-border)] px-4">
+            <span className="truncate text-[15.5px] font-semibold text-[var(--ws-text)]">{PANEL_TITLES[activeContextPanel]}</span>
             <button
               type="button"
               aria-label="Hide panel"
               onClick={() => setIsContextPanelOpen(false)}
-              className="rounded-[8px] p-1.5 text-[var(--ws-text-muted)]"
+              className="rounded-[8px] p-1.5 text-[var(--ws-text-muted)] hover:bg-[var(--control-hover)]"
             >
               <XIcon className="size-4" />
             </button>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto">{panelBody}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{panelBody}</div>
         </aside>
       </div>
     </>

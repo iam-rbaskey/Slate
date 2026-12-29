@@ -144,8 +144,10 @@ export const HomeClient = ({ initialData, initialSearch, monthlyCreatedCount }: 
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={(e) => void handleDrop(e)}
-      className="workspace-ambient relative flex min-h-screen flex-col text-[var(--ws-text)] transition-colors duration-200"
+      className="workspace-ambient relative flex min-h-[100dvh] flex-col text-[var(--ws-text)] transition-colors duration-200"
     >
+      <h1 className="sr-only">Slate — Online Document Editor with Version History and Offline Writing by BASKEYS Studio</h1>
+
       {isDraggingFile && (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[#000000]/45">
           <div className="glass-popover flex flex-col items-center gap-2 rounded-[18px] border border-dashed border-[#7272AB] px-8 py-6">
@@ -155,7 +157,7 @@ export const HomeClient = ({ initialData, initialSearch, monthlyCreatedCount }: 
         </div>
       )}
 
-      <div className="glass-chrome fixed inset-x-0 top-0 z-20 h-16 border-b border-[var(--ws-border)] px-4 py-3 sm:px-6">
+      <div className="glass-chrome fixed inset-x-0 top-0 z-20 min-h-16 border-b border-[var(--ws-border)] px-3 pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] sm:px-6 sm:py-3">
         <Navbar />
       </div>
 
@@ -170,7 +172,7 @@ export const HomeClient = ({ initialData, initialSearch, monthlyCreatedCount }: 
 
       <QuickSwitcher />
 
-      <div className="pt-16">
+      <div className="pt-[calc(4rem+env(safe-area-inset-top))]">
         <TemplateGallery />
 
         <DocumentsTable

@@ -39,7 +39,7 @@ export const SearchInput = () => {
           onChange={(e) => setValue(e.target.value)}
           placeholder="Search documents…"
           aria-label="Search documents"
-          className="h-9 w-full rounded-[11px] border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] pl-9 pr-9 text-[13px] text-[var(--ws-text)] shadow-none placeholder:text-[var(--ws-text-muted)] focus-visible:border-[#7272AB] focus-visible:ring-2 focus-visible:ring-[#7272AB]/20"
+          className="h-9 w-full rounded-[11px] border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] pl-9 pr-9 text-[16px] text-[var(--ws-text)] shadow-none placeholder:text-[var(--ws-text-muted)] focus-visible:border-[#7272AB] focus-visible:ring-2 focus-visible:ring-[#7272AB]/20 sm:text-[13px]"
         />
 
         <Button

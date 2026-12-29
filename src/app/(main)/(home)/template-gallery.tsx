@@ -82,7 +82,7 @@ export const TemplateGallery = () => {
 
   return (
     <div className="border-b border-[var(--ws-border)] bg-[var(--ws-surface-subtle)]">
-      <div className="mx-auto flex max-w-screen-xl flex-col gap-y-4 px-14 py-6 sm:px-16">
+      <div className="mx-auto flex max-w-screen-xl flex-col gap-y-4 px-4 py-5 sm:px-14 sm:py-6 md:px-16">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--ws-text-muted)]">Start a new document</h3>
 
@@ -103,7 +103,8 @@ export const TemplateGallery = () => {
               className="h-8 rounded-[10px] border-[var(--ws-border)] bg-[var(--ws-surface)] text-xs text-[var(--ws-text)] hover:border-[#7272AB]/60 hover:bg-[var(--accent-soft)] hover:text-[var(--ws-text)]"
             >
               <UploadIcon className="size-3.5" />
-              Import .docx, .json, .md, or code
+              <span className="sm:hidden">Import file</span>
+              <span className="hidden sm:inline">Import .docx, .json, .md, or code</span>
             </Button>
           </div>
         </div>
@@ -130,8 +131,8 @@ export const TemplateGallery = () => {
               </CarouselItem>
             ))}
           </CarouselContent>
-          <CarouselPrevious className="rounded-[10px] border-[var(--ws-border)] bg-[var(--ws-surface)] text-[var(--ws-text)] hover:bg-[var(--ws-surface-hover)]" />
-          <CarouselNext className="rounded-[10px] border-[var(--ws-border)] bg-[var(--ws-surface)] text-[var(--ws-text)] hover:bg-[var(--ws-surface-hover)]" />
+          <CarouselPrevious className="hidden rounded-[10px] border-[var(--ws-border)] bg-[var(--ws-surface)] text-[var(--ws-text)] hover:bg-[var(--ws-surface-hover)] sm:flex" />
+          <CarouselNext className="hidden rounded-[10px] border-[var(--ws-border)] bg-[var(--ws-surface)] text-[var(--ws-text)] hover:bg-[var(--ws-surface-hover)] sm:flex" />
         </Carousel>
 
         {myTemplates.length > 0 && (

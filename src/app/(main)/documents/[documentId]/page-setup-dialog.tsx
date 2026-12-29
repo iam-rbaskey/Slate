@@ -117,7 +117,7 @@ export const PageSetupDialog = () => {
 
             <div>
               <p className="mb-1 font-medium">Margins (px)</p>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <label className="flex flex-col gap-0.5 text-[11px] text-muted-foreground">
                   Top
                   <Input

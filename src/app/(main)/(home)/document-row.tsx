@@ -26,7 +26,7 @@ export const ExpiryBadge = ({ createdAt, expiresAt }: { createdAt: number; expir
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-[8px] border px-2 py-0.5 text-[10.5px] font-medium',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-[8px] border px-2 py-0.5 text-[10.5px] font-medium',
         expiry.tone === 'neutral' && 'border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] text-[var(--ws-text-secondary)]',
         expiry.tone === 'warning' && 'border-[#7899D4]/40 bg-[var(--accent-secondary-soft)] text-[#7899D4]',
         (expiry.tone === 'urgent' || expiry.tone === 'expired') && 'border-[#7899D4]/70 bg-[var(--accent-secondary-soft)] text-[#7899D4]',
@@ -87,7 +87,7 @@ export const DocumentRow = ({ document, onChanged, isTrashedView }: DocumentRowP
 
   return (
     <TableRow onClick={onRowClick} className={cn(!isTrashedView && 'cursor-pointer')}>
-      <TableCell className="w-[50px]">
+      <TableCell className="w-[38px] pr-1 sm:w-[50px] sm:pr-2">
         {document.kind === 'json' ? (
           <FileJsonIcon className="size-5 text-[#7899D4]" />
         ) : document.kind === 'markdown' ? (
@@ -99,7 +99,7 @@ export const DocumentRow = ({ document, onChanged, isTrashedView }: DocumentRowP
         )}
       </TableCell>
 
-      <TableCell className="font-medium text-[var(--ws-text)] md:w-[40%]">
+      <TableCell className="min-w-[140px] font-medium text-[var(--ws-text)] md:w-[40%]">
         <span className="inline-flex flex-wrap items-center gap-1.5">
           {!isTrashedView && (
             <button

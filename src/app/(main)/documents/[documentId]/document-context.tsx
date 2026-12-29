@@ -85,6 +85,7 @@ interface DocumentContextValue {
   setTotalPages: (pages: number) => void;
   showRuler: boolean;
   showFormattingMarks: boolean;
+  mobilePrintLayout: boolean;
   focusMode: boolean;
   activeNavTab: NavTab;
   activeContextPanel: ContextPanelId;
@@ -128,6 +129,7 @@ interface DocumentContextValue {
   setZoom: (zoom: number) => void;
   setShowRuler: (show: boolean) => void;
   setShowFormattingMarks: (show: boolean) => void;
+  setMobilePrintLayout: (enabled: boolean) => void;
   setFocusMode: (focus: boolean) => void;
   updatePageSettings: (patch: Partial<PageSettings>) => void;
   setTitleLocal: (title: string) => void;
@@ -154,9 +156,10 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
   const [totalPages, setTotalPages] = useState(1);
   const [showRuler, setShowRuler] = useState(true);
   const [showFormattingMarks, setShowFormattingMarks] = useState(false);
+  const [mobilePrintLayout, setMobilePrintLayout] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
 
-  // Default: Home tab active -> Text & Font properties open on the right.
+  // Default: Home tab active -> Text & Font properties open on desktop; collapsed on phones so the document stays visible.
   const [activeNavTab, setActiveNavTab] = useState<NavTab>('home');
   const [activeContextPanel, setActiveContextPanelState] = useState<ContextPanelId>('font');
   const [isContextPanelOpen, setIsContextPanelOpen] = useState(true);
@@ -187,6 +190,9 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
   const editorInstance = useEditorStore((state) => state.editor);
 
   useEffect(() => {
+    if (window.innerWidth < 768) {
+      setIsContextPanelOpen(false);
+    }
     try {
       const raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
       if (!raw) return;
@@ -604,6 +610,7 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       setTotalPages,
       showRuler,
       showFormattingMarks,
+      mobilePrintLayout,
       focusMode,
       activeNavTab,
       activeContextPanel,
@@ -647,6 +654,7 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       setZoom,
       setShowRuler,
       setShowFormattingMarks,
+      setMobilePrintLayout,
       setFocusMode,
       updatePageSettings,
       setTitleLocal,
@@ -671,6 +679,7 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       totalPages,
       showRuler,
       showFormattingMarks,
+      mobilePrintLayout,
       focusMode,
       activeNavTab,
       activeContextPanel,

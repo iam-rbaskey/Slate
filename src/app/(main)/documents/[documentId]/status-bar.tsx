@@ -31,16 +31,16 @@ export const StatusBar = () => {
           : 'Saved';
 
   return (
-    <footer className="glass-chrome grid h-9 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-t border-[var(--ws-border)] px-4 text-[13.5px] text-[var(--ws-text-muted)] print:hidden">
+    <footer className="glass-chrome flex min-h-8 shrink-0 items-center justify-between gap-2 border-t border-[var(--ws-border)] px-3 pb-[calc(0.25rem+env(safe-area-inset-bottom))] pt-1 text-[12px] text-[var(--ws-text-muted)] sm:grid sm:h-9 sm:grid-cols-[1fr_auto_1fr] sm:gap-3 sm:px-4 sm:py-0 sm:text-[13.5px] print:hidden">
       {/* Left: Status & Document Stats */}
-      <div className="flex min-w-0 items-center gap-3 overflow-hidden">
-        <span className="inline-flex shrink-0 items-center gap-2 font-medium text-[var(--ws-text-secondary)]">
+      <div className="flex min-w-0 items-center gap-2 overflow-hidden sm:gap-3">
+        <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-[var(--ws-text-secondary)] sm:gap-2">
           {isOffline ? (
-            <WifiOffIcon className="size-4 text-[#7899D4]" />
+            <WifiOffIcon className="size-3.5 text-[#7899D4] sm:size-4" />
           ) : (
             <span className="size-2 rounded-full" style={{ backgroundColor: saveStatus === 'saved' ? '#7272AB' : '#7899D4' }} />
           )}
-          <span className="truncate">{statusText}</span>
+          <span className="truncate">{saveStatus === 'offline' ? 'Offline' : statusText}</span>
         </span>
 
         <span className="hidden h-3.5 w-px bg-[var(--ws-border-strong)] lg:inline-block" />
@@ -57,12 +57,12 @@ export const StatusBar = () => {
       </div>
 
       {/* Center: Brand Attribution */}
-      <span className="whitespace-nowrap text-center text-[13px] font-medium tracking-wide text-[var(--ws-text-secondary)]">
+      <span className="truncate whitespace-nowrap text-center text-[11px] font-medium tracking-wide text-[var(--ws-text-secondary)] sm:text-[13px]">
         A Unit of <strong className="font-semibold text-[var(--ws-text)]">BASKEYS Studio</strong>
       </span>
 
       {/* Right: Zoom Controls */}
-      <div className="flex shrink-0 items-center justify-end gap-2">
+      <div className="hidden shrink-0 items-center justify-end gap-2 sm:flex">
         <button
           type="button"
           aria-label="Zoom out"

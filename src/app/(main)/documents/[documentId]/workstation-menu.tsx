@@ -32,16 +32,16 @@ export const WorkstationTopChrome = () => {
   const { activeNavTab, selectNavTab, isContextPanelOpen, setIsContextPanelOpen } = useDocument();
 
   return (
-    <div className="print:hidden">
+    <div className="pt-[env(safe-area-inset-top)] print:hidden">
       {/* Row 1: Identity, Document Title, Undo/Redo, Search, Appearance, Panel Toggle */}
-      <div className="flex h-14 items-center justify-between gap-3 px-4">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="flex h-12 items-center justify-between gap-2 px-2.5 sm:h-14 sm:gap-3 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <Link
             href="/"
             aria-label="Back to Slate documents"
-            className="flex shrink-0 items-center gap-2.5 rounded-[10px] pr-1 transition-opacity duration-150 hover:opacity-80"
+            className="flex shrink-0 items-center gap-2.5 rounded-[10px] pr-0.5 transition-opacity duration-150 hover:opacity-80 sm:pr-1"
           >
-            <Image src="/slate_logo.png" alt="Slate" width={28} height={28} className="rounded-[8px]" priority />
+            <Image src="/slate_logo.png" alt="Slate" width={28} height={28} className="size-7 rounded-[8px]" priority />
             <span className={cn(outfit.className, 'hidden text-[20px] font-bold tracking-tight text-[var(--ws-text)] sm:inline')}>
               Slate
             </span>
@@ -110,7 +110,10 @@ export const WorkstationTopChrome = () => {
       </div>
 
       {/* Row 2: Clean Navbar Menu Tabs — clicking any tab opens its menu in the left toolbar (no dropdowns) */}
-      <nav aria-label="Editor sections" className="flex h-11 items-end gap-1 overflow-x-auto border-t border-[var(--ws-border)] px-4">
+      <nav
+        aria-label="Editor sections"
+        className="no-scrollbar flex h-10 touch-pan-x snap-x items-end gap-0.5 overflow-x-auto border-t border-[var(--ws-border)] px-2 sm:h-11 sm:gap-1 sm:px-4"
+      >
         {NAV_TABS.map((tab) => {
           const isActive = activeNavTab === tab.id;
           return (
@@ -120,7 +123,7 @@ export const WorkstationTopChrome = () => {
               aria-current={isActive ? 'page' : undefined}
               onClick={() => selectNavTab(tab.id)}
               className={cn(
-                'relative shrink-0 px-3.5 pb-2.5 pt-2 text-[15.5px] font-medium transition-colors duration-150',
+                'relative shrink-0 snap-start px-2.5 pb-2 pt-1.5 text-[14px] font-medium transition-colors duration-150 sm:px-3.5 sm:pb-2.5 sm:pt-2 sm:text-[15.5px]',
                 isActive ? 'font-semibold text-[#7272AB]' : 'text-[var(--ws-text-secondary)] hover:text-[var(--ws-text)]',
               )}
             >

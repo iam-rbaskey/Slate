@@ -68,7 +68,7 @@ export const FloatingBubbleMenu = () => {
     <div
       style={{ top: coords.top, left: coords.left }}
       onMouseDown={(e) => e.preventDefault()}
-      className="glass-popover fixed z-40 flex -translate-x-1/2 items-center gap-0.5 rounded-[14px] p-1 print:hidden"
+      className="glass-popover fixed z-40 hidden -translate-x-1/2 items-center gap-0.5 rounded-[14px] p-1 sm:flex print:hidden"
     >
       <button type="button" title="Bold" className={btn(editor.isActive('bold'))} onClick={() => editor.chain().focus().toggleBold().run()}>
         <BoldIcon className="size-3.5" />

@@ -70,10 +70,10 @@ export const FindReplaceDialog = () => {
       onKeyDown={(e) => {
         if (e.key === 'Escape') handleClose();
       }}
-      className="fixed right-4 top-[118px] z-30 flex w-80 flex-col gap-2 rounded-lg border bg-white p-3 shadow-xl print:hidden"
+      className="glass-popover fixed inset-x-3 top-[calc(6.25rem+env(safe-area-inset-top))] z-30 flex w-auto flex-col gap-2 rounded-[16px] p-3 text-[var(--ws-text)] shadow-xl sm:inset-x-auto sm:right-4 sm:top-[118px] sm:w-80 print:hidden"
     >
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-slate-800">Find & Replace</span>
+        <span className="text-xs font-semibold text-[var(--ws-text)]">Find & Replace</span>
         <Button type="button" variant="ghost" size="icon" className="size-6" aria-label="Close find and replace" onClick={handleClose}>
           <XIcon className="size-3.5" />
         </Button>
@@ -92,7 +92,7 @@ export const FindReplaceDialog = () => {
               else handleNext();
             }
           }}
-          className="h-8 text-xs"
+          className="h-9 text-[16px] sm:h-8 sm:text-xs"
         />
         <span className="w-12 shrink-0 text-center text-[11px] text-muted-foreground">
           {matchCount === 0 ? '0 / 0' : `${currentIndex + 1} / ${matchCount}`}
@@ -105,7 +105,12 @@ export const FindReplaceDialog = () => {
         </Button>
       </div>
 
-      <Input placeholder="Replace with..." value={replaceTerm} onChange={(e) => setReplaceTerm(e.target.value)} className="h-8 text-xs" />
+      <Input
+        placeholder="Replace with..."
+        value={replaceTerm}
+        onChange={(e) => setReplaceTerm(e.target.value)}
+        className="h-9 text-[16px] sm:h-8 sm:text-xs"
+      />
 
       <div className="flex items-center justify-between gap-2 pt-0.5">
         <div className="flex items-center gap-1">
@@ -113,8 +118,10 @@ export const FindReplaceDialog = () => {
             type="button"
             onClick={() => setMatchCase((prev) => !prev)}
             className={cn(
-              'rounded border px-2 py-0.5 text-[11px] font-medium transition',
-              matchCase ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50',
+              'rounded-[7px] border px-2 py-0.5 text-[11px] font-medium transition',
+              matchCase
+                ? 'border-[#7272AB] bg-[var(--accent-soft)] text-[#7272AB]'
+                : 'border-[var(--ws-border)] text-[var(--ws-text-secondary)] hover:bg-[var(--control-hover)]',
             )}
           >
             Aa
@@ -123,8 +130,10 @@ export const FindReplaceDialog = () => {
             type="button"
             onClick={() => setWholeWord((prev) => !prev)}
             className={cn(
-              'rounded border px-2 py-0.5 text-[11px] font-medium transition',
-              wholeWord ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50',
+              'rounded-[7px] border px-2 py-0.5 text-[11px] font-medium transition',
+              wholeWord
+                ? 'border-[#7272AB] bg-[var(--accent-soft)] text-[#7272AB]'
+                : 'border-[var(--ws-border)] text-[var(--ws-text-secondary)] hover:bg-[var(--control-hover)]',
             )}
           >
             Word

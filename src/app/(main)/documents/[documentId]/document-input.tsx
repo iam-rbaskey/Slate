@@ -48,10 +48,10 @@ export const DocumentInput = () => {
   };
 
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
       {isEditing ? (
-        <form onSubmit={handleSubmit} className="relative w-fit max-w-[34ch] sm:max-w-[44ch]">
-          <span className="invisible whitespace-pre px-2 text-[18px] font-semibold">{value || ' '}</span>
+        <form onSubmit={handleSubmit} className="relative w-full min-w-0 max-w-[260px] sm:w-fit sm:max-w-[44ch]">
+          <span className="invisible block truncate whitespace-pre px-2 text-[16px] font-semibold sm:text-[18px]">{value || ' '}</span>
           <input
             ref={inputRef}
             aria-label="Document title"
@@ -59,7 +59,7 @@ export const DocumentInput = () => {
             onChange={onChange}
             onBlur={commitTitle}
             onKeyDown={handleKeyDown}
-            className="absolute inset-0 truncate rounded-[8px] border border-[#7272AB] bg-[var(--ws-surface)] px-2 text-[18px] font-semibold text-[var(--ws-text)] focus:outline-none focus:ring-2 focus:ring-[#7272AB]/25"
+            className="absolute inset-0 truncate rounded-[8px] border border-[#7272AB] bg-[var(--ws-surface)] px-2 text-[16px] font-semibold text-[var(--ws-text)] focus:outline-none focus:ring-2 focus:ring-[#7272AB]/25 sm:text-[18px]"
           />
         </form>
       ) : (
@@ -71,7 +71,7 @@ export const DocumentInput = () => {
             setIsEditing(true);
             setTimeout(() => inputRef.current?.focus(), 0);
           }}
-          className="max-w-[26ch] cursor-pointer truncate rounded-[8px] px-2 py-0.5 text-left text-[18px] font-semibold tracking-tight text-[var(--ws-text)] transition-colors duration-150 hover:bg-[var(--control-hover)] sm:max-w-[40ch]"
+          className="min-w-0 max-w-full cursor-pointer truncate rounded-[8px] px-1.5 py-0.5 text-left text-[16px] font-semibold tracking-tight text-[var(--ws-text)] transition-colors duration-150 hover:bg-[var(--control-hover)] sm:max-w-[40ch] sm:px-2 sm:text-[18px]"
         >
           {doc.title}
         </button>

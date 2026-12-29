@@ -68,7 +68,7 @@ export const DocumentsTable = ({
   const atLimit = monthlyCreatedCount >= FREE_PLAN_MONTHLY_LIMIT;
 
   return (
-    <div className="mx-auto flex max-w-screen-xl flex-col gap-5 px-6 py-6 sm:px-12 md:px-16">
+    <div className="mx-auto flex max-w-screen-xl flex-col gap-5 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-10 sm:py-6 md:px-16">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center rounded-[11px] border border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] p-0.5">
