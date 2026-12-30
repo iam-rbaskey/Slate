@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { ThemedSelect } from '@/components/ui/themed-select';
+import { getHtmlWithAutoPageBreaks } from '@/extensions/pagination';
 import { type PdfExportOptions, exportDocumentToPdf } from '@/lib/pdf-export';
 import { cn } from '@/lib/utils';
 import { useEditorStore } from '@/store/use-editor-store';
@@ -71,7 +72,16 @@ export const PdfExportDialog = ({ open, onOpenChange }: PdfExportDialogProps) =>
   };
 
   const handleExport = () => {
-    const html = editor ? editor.getHTML() : doc.content;
+    const matchesEditorLayout =
+      paperSize === pageSettings.paperSize &&
+      orientation === pageSettings.orientation &&
+      scale === 100 &&
+      Math.abs(marginLeftPx - (leftMargin || 56)) <= 2 &&
+      Math.abs(marginRightPx - (rightMargin || 56)) <= 2 &&
+      Math.abs(marginTopPx - (pageSettings.topMargin || 56)) <= 2 &&
+      Math.abs(marginBottomPx - (pageSettings.bottomMargin || 56)) <= 2;
+
+    const html = editor ? (matchesEditorLayout ? getHtmlWithAutoPageBreaks(editor) : editor.getHTML()) : doc.content;
     onOpenChange(false);
     setTimeout(() => {
       exportDocumentToPdf(html, {
@@ -95,6 +105,7 @@ export const PdfExportDialog = ({ open, onOpenChange }: PdfExportDialogProps) =>
         watermarkText: pageSettings.watermarkText,
         watermarkOpacity: pageSettings.watermarkOpacity,
         footnotes: pageSettings.footnotes,
+        documentStyles: scale === 100 ? pageSettings.documentStyles : undefined,
       });
     }, 120);
   };

@@ -70,6 +70,7 @@ import { DiffStatBar, DiffViewer } from '@/components/diff-viewer';
 import { ColorSwatchPicker } from '@/components/ui/color-swatch-popover';
 import { ThemedSelect } from '@/components/ui/themed-select';
 import { templates } from '@/constants/templates';
+import { getHtmlWithAutoPageBreaks } from '@/extensions/pagination';
 import type { TableBorderStyle, TableTheme } from '@/extensions/table-cell-bg';
 import { CODE_LANGUAGES } from '@/lib/code-languages';
 import { getDocumentPath } from '@/lib/document-url';
@@ -762,7 +763,10 @@ const ExportPanel = () => {
       label: 'Word (.docx)',
       run: async () =>
         editor &&
-        download(await exportHtmlToDocx(editor.getHTML(), doc.title, { leftMargin, rightMargin, pageSettings }), `${baseName}.docx`),
+        download(
+          await exportHtmlToDocx(getHtmlWithAutoPageBreaks(editor), doc.title, { leftMargin, rightMargin, pageSettings }),
+          `${baseName}.docx`,
+        ),
     },
     {
       label: 'OpenDocument (.odt)',
@@ -1892,7 +1896,7 @@ const StatsPanel = () => {
 
   const stats = useMemo(() => {
     void version;
-    if (!editor) return computeDocumentStats('', '', '');
+    if (!editor || editor.isDestroyed || !editor.schema) return computeDocumentStats('', '', '');
     const { from, to } = editor.state.selection;
     const sel = from !== to ? editor.state.doc.textBetween(from, to, ' ') : '';
     return computeDocumentStats(editor.getText(), editor.getHTML(), sel);
@@ -1901,7 +1905,7 @@ const StatsPanel = () => {
   const rows = [
     ['Words', stats.words],
     ['Characters', stats.characters],
-    ['Pages', Math.max(totalPages, stats.estimatedPages)],
+    ['Pages', totalPages],
     ['Reading time', `${stats.readingMinutes} min`],
   ];
 
@@ -2192,7 +2196,9 @@ const StructurePanel = () => {
 
   const summary = useMemo(() => {
     void version;
-    if (!editor) return { blocks: 0, headings: 0, tables: 0, images: 0, codeBlocks: 0, json: '', markdown: '' };
+    if (!editor || editor.isDestroyed || !editor.schema) {
+      return { blocks: 0, headings: 0, tables: 0, images: 0, codeBlocks: 0, json: '', markdown: '' };
+    }
     let blocks = 0;
     let headings = 0;
     let tables = 0;

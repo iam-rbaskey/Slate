@@ -234,6 +234,10 @@ export async function exportHtmlToDocx(
   const docDom = parser.parseFromString(html || '<p></p>', 'text/html');
   const children: Array<Paragraph | Table> = [];
   const ps = options.pageSettings;
+  const defaultFont = ps?.documentStyles?.normal?.fontFamily || 'Inter';
+  const defaultSize = cssFontSizeToHalfPoints(ps?.documentStyles?.normal?.fontSize) ?? 27;
+  const defaultLineSpacing = cssLineHeightToDocx(ps?.documentStyles?.normal?.lineHeight) ?? 384;
+  let pendingPageBreak = false;
 
   const headingMap: Record<string, (typeof HeadingLevel)[keyof typeof HeadingLevel]> = {
     h1: HeadingLevel.HEADING_1,
@@ -399,7 +403,7 @@ export async function exportHtmlToDocx(
     const tag = el.tagName.toLowerCase();
 
     if (tag === 'div' && (el.getAttribute('data-type') === 'page-break' || el.getAttribute('data-type') === 'section-break')) {
-      children.push(new Paragraph({ children: [new PageBreak()] }));
+      pendingPageBreak = true;
       return;
     }
 
@@ -493,18 +497,31 @@ export async function exportHtmlToDocx(
       return;
     }
 
-    const lineSpacing = cssLineHeightToDocx(getInlineStyleValue(el, 'line-height'));
+    const lineSpacing = cssLineHeightToDocx(getInlineStyleValue(el, 'line-height')) ?? defaultLineSpacing;
     children.push(
       new Paragraph({
         alignment: mapAlignment(el),
-        spacing: { after: 120, line: lineSpacing },
+        spacing: { after: 0, line: lineSpacing },
+        pageBreakBefore: pendingPageBreak || undefined,
         children: collectParagraphChildren(el),
       }),
     );
+    pendingPageBreak = false;
   };
 
   for (const node of Array.from(docDom.body.children)) {
+    const prevLen = children.length;
     await processNode(node);
+    // If a non-paragraph block (table, image, list, code block) consumed a pending break, insert a native PageBreak right before it.
+    if (
+      pendingPageBreak &&
+      children.length > prevLen &&
+      node.getAttribute('data-type') !== 'page-break' &&
+      node.getAttribute('data-type') !== 'section-break'
+    ) {
+      children.splice(prevLen, 0, new Paragraph({ children: [new PageBreak()] }));
+      pendingPageBreak = false;
+    }
   }
 
   // Append footnotes cleanly at the end for full Word & Google Docs visibility.
@@ -530,7 +547,7 @@ export async function exportHtmlToDocx(
     children.push(new Paragraph({ text: '' }));
   }
 
-  const paperDim = PAPER_DIMENSIONS[ps?.paperSize ?? 'letter'];
+  const paperDim = PAPER_DIMENSIONS[ps?.paperSize ?? 'a4'];
   const headerChildren = ps?.headerText
     ? [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: ps.headerText, size: 18, color: '64748B' })] })]
     : undefined;
@@ -543,9 +560,6 @@ export async function exportHtmlToDocx(
     footerRuns.push(new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 18, color: '64748B' }));
   }
 
-  const defaultFont = ps?.documentStyles?.normal?.fontFamily || 'Inter';
-  const defaultSize = cssFontSizeToHalfPoints(ps?.documentStyles?.normal?.fontSize) ?? 24;
-
   const wordDoc = new Document({
     title,
     creator: 'Slate by BASKEYS Studio',
@@ -553,6 +567,7 @@ export async function exportHtmlToDocx(
       default: {
         document: {
           run: { font: defaultFont, size: defaultSize, color: '111111' },
+          paragraph: { spacing: { after: 0, line: defaultLineSpacing } },
         },
       },
     },

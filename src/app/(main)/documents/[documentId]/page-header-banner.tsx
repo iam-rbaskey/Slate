@@ -30,7 +30,7 @@ export const PageHeaderBanner = () => {
 
   const readingMinutes = useMemo(() => {
     void version;
-    if (!editor) return 0;
+    if (!editor || editor.isDestroyed || !editor.schema) return 0;
     return computeDocumentStats(editor.getText(), editor.getHTML()).readingMinutes;
   }, [editor, version]);
 

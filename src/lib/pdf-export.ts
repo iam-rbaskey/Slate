@@ -1,4 +1,4 @@
-import { type PageOrientation, type PaperSize } from '@/types/page-settings';
+import { type DocumentStyles, type PageOrientation, type PaperSize } from '@/types/page-settings';
 
 export interface PdfExportOptions {
   fileName: string;
@@ -21,6 +21,7 @@ export interface PdfExportOptions {
   watermarkText: string;
   watermarkOpacity: number;
   footnotes: Array<{ id: string; text: string }>;
+  documentStyles?: DocumentStyles;
 }
 
 const CSS_PAGE_SIZE: Record<PaperSize, string> = {
@@ -69,7 +70,7 @@ export function exportDocumentToPdf(html: string, options: PdfExportOptions): vo
     return;
   }
 
-  const pageSize = CSS_PAGE_SIZE[options.paperSize] || 'letter';
+  const pageSize = CSS_PAGE_SIZE[options.paperSize] || 'A4';
   const topIn = pxToIn(options.marginTopPx);
   const bottomIn = pxToIn(options.marginBottomPx);
   const leftIn = pxToIn(options.marginLeftPx);
@@ -117,6 +118,17 @@ export function exportDocumentToPdf(html: string, options: PdfExportOptions): vo
     ? `@bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 9pt; color: #64748b; }`
     : '';
 
+  const ds = options.documentStyles;
+  const docStylesCss = ds
+    ? `
+      .pdf-content p { font-family: "${ds.normal.fontFamily}", sans-serif; font-size: ${ds.normal.fontSize}; line-height: ${ds.normal.lineHeight}; }
+      .pdf-content h1 { font-family: "${ds.h1.fontFamily}", sans-serif; font-size: ${ds.h1.fontSize}; color: ${ds.h1.color}; font-weight: ${ds.h1.fontWeight}; line-height: ${ds.h1.lineHeight}; }
+      .pdf-content h2 { font-family: "${ds.h2.fontFamily}", sans-serif; font-size: ${ds.h2.fontSize}; color: ${ds.h2.color}; font-weight: ${ds.h2.fontWeight}; line-height: ${ds.h2.lineHeight}; }
+      .pdf-content h3 { font-family: "${ds.h3.fontFamily}", sans-serif; font-size: ${ds.h3.fontSize}; color: ${ds.h3.color}; font-weight: ${ds.h3.fontWeight}; line-height: ${ds.h3.lineHeight}; }
+      .pdf-content blockquote { font-family: "${ds.quote.fontFamily}", serif; font-size: ${ds.quote.fontSize}; color: ${ds.quote.color}; line-height: ${ds.quote.lineHeight}; }
+    `
+    : '';
+
   const docHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -155,7 +167,8 @@ export function exportDocumentToPdf(html: string, options: PdfExportOptions): vo
       width: 100%;
     }
 
-    p { margin: 0 0 0.7em 0; }
+    p { margin: 0; min-height: 1.6em; }
+    ${docStylesCss}
     h1, h2, h3, h4, h5, h6 {
       line-height: 1.2;
       margin: 1.1em 0 0.45em 0;
@@ -236,9 +249,14 @@ export function exportDocumentToPdf(html: string, options: PdfExportOptions): vo
       display: block;
       height: 0;
       margin: 0;
+      padding: 0;
       border: none;
       break-after: page;
       page-break-after: always;
+    }
+    .page-break:last-child, [data-type="page-break"]:last-child {
+      break-after: auto;
+      page-break-after: auto;
     }
     .page-break::after, .section-break::after { display: none; }
 

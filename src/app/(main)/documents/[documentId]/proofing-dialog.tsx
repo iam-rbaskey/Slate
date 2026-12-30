@@ -49,7 +49,7 @@ export const ProofingDialog = ({ open, onOpenChange }: ProofingDialogProps) => {
   }, [open, editor]);
 
   const report = useMemo(() => {
-    if (!open || !editor) return analyzeText('');
+    if (!open || !editor || editor.isDestroyed || !editor.schema) return analyzeText('');
     return analyzeText(editor.getText(), dict);
   }, [open, editor, dict]);
 

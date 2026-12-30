@@ -260,11 +260,24 @@
   margin-top: 1rem !important;
 }
 
-/* Keep the document editing sheet strictly crisp off-white paper (#FCFCFC) with readable dark ink */
+/* Keep the document editing sheet strictly crisp off-white paper (#FCFCFC) with predictable px line metrics */
 .tiptap {
   color: #111111;
   font-size: 18px;
-  line-height: 1.6;
+  line-height: 28px;
+}
+
+.tiptap p {
+  margin: 0;
+  line-height: 28px;
+}
+
+.slate-page-break-widget {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+  user-select: none;
+  flex-shrink: 0;
 }
 
 .tiptap ::selection,
@@ -510,8 +523,8 @@
   /* Page break visual indicator */
   .page-break {
     position: relative;
-    margin: 2rem -1rem;
-    border-top: 2px dashed #94a3b8;
+    margin: 0.75rem 0;
+    border-top: 1px dashed rgba(114, 114, 171, 0.45);
     break-after: page;
     page-break-after: always;
   }
@@ -520,17 +533,16 @@
     content: 'Page Break';
     position: absolute;
     left: 50%;
-    top: -10px;
+    top: -9px;
     transform: translateX(-50%);
-    background: #f1f5f9;
-    color: #64748b;
-    font-size: 10px;
+    background: rgba(114, 114, 171, 0.12);
+    color: #7272ab;
+    font-size: 9.5px;
     font-weight: 600;
     letter-spacing: 0.05em;
     text-transform: uppercase;
     padding: 1px 8px;
     border-radius: 9999px;
-    border: 1px solid #cbd5e1;
   }
 
   /* Find & Replace highlights */
@@ -632,6 +644,15 @@
   .tiptap .page-break {
     border: none;
     margin: 0;
+  }
+
+  .slate-page-break-widget,
+  .slate-page-bg {
+    display: none !important;
+  }
+
+  [data-slate-cell-pad] {
+    padding-top: 6px !important;
   }
 
   .tiptap .page-break::after {

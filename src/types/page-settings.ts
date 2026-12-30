@@ -191,7 +191,7 @@ export const STYLE_PRESETS: Array<{ id: string; label: string; styles: DocumentS
 ];
 
 export const DEFAULT_PAGE_SETTINGS: PageSettings = {
-  paperSize: 'letter',
+  paperSize: 'a4',
   orientation: 'portrait',
   topMargin: 40,
   bottomMargin: 40,
@@ -263,7 +263,7 @@ export const PAPER_DIMENSIONS: Record<PaperSize, { label: string; width: number;
 };
 
 export function getPageDimensions(settings: PageSettings): { width: number; height: number } {
-  const base = PAPER_DIMENSIONS[settings.paperSize] ?? PAPER_DIMENSIONS.letter;
+  const base = PAPER_DIMENSIONS[settings.paperSize] ?? PAPER_DIMENSIONS.a4;
   if (settings.orientation === 'landscape') {
     return { width: base.height, height: base.width };
   }

@@ -11,11 +11,15 @@ import { useDocument } from './document-context';
 export const StatusBar = () => {
   const editor = useEditorStore((state) => state.editor);
   const version = useEditorStore((state) => state.version);
-  const { zoom, setZoom, totalPages, saveStatus, isOffline, setActiveContextPanel } = useDocument();
+  const storeTotalPages = useEditorStore((state) => state.totalPages);
+  const storeCurrentPage = useEditorStore((state) => state.currentPage);
+  const { zoom, setZoom, totalPages, currentPage, saveStatus, isOffline, setActiveContextPanel } = useDocument();
+  const displayTotal = Math.max(1, storeTotalPages || totalPages);
+  const displayCurrent = Math.max(1, Math.min(displayTotal, storeCurrentPage || currentPage));
 
   const stats = useMemo(() => {
     void version;
-    if (!editor) return computeDocumentStats('', '', '');
+    if (!editor || editor.isDestroyed || !editor.schema) return computeDocumentStats('', '', '');
     const { from, to } = editor.state.selection;
     const selectionText = from !== to ? editor.state.doc.textBetween(from, to, ' ') : '';
     return computeDocumentStats(editor.getText(), editor.getHTML(), selectionText);
@@ -53,7 +57,9 @@ export const StatusBar = () => {
           {stats.selectionWords > 0 ? `${stats.selectionWords} / ${stats.words} words` : `${stats.words} words`}
         </button>
 
-        <span className="hidden shrink-0 xl:inline">Page 1 of {Math.max(totalPages, stats.estimatedPages)}</span>
+        <span className="hidden shrink-0 xl:inline">
+          Page {displayCurrent} of {displayTotal}
+        </span>
       </div>
 
       {/* Center: Brand Attribution */}

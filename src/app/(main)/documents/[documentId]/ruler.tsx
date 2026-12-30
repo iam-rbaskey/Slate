@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { editorMargin, editorRulerMarkersMargin } from '@/config/editor';
-import { type TabStopAlign, getPageDimensions } from '@/types/page-settings';
+import { DEFAULT_PAGE_GAP_PX, computePageGeometry } from '@/lib/pagination-geometry';
+import { type TabStopAlign } from '@/types/page-settings';
 
 import { useDocument } from './document-context';
 
@@ -65,7 +66,7 @@ function useRulerUnit(): [RulerUnit, (u: RulerUnit) => void] {
 export const Ruler = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const { leftMargin, rightMargin, setLeftMargin, setRightMargin, pageSettings, updatePageSettings, zoom } = useDocument();
-  const { width: pageWidth } = getPageDimensions(pageSettings);
+  const { pageWidthPx: pageWidth } = computePageGeometry(pageSettings, leftMargin, rightMargin, zoom);
   const [unit, setUnit] = useRulerUnit();
 
   const scale = zoom / 100;
@@ -313,11 +314,33 @@ export const Ruler = () => {
   );
 };
 
-export const VerticalRuler = ({ height, scale = 1 }: { height: number; scale?: number }) => {
+export const VerticalRuler = ({
+  height,
+  scale = 1,
+  pageHeightPx,
+  pageGapPx = DEFAULT_PAGE_GAP_PX,
+  totalPages = 1,
+  marginTopPx,
+  marginBottomPx,
+}: {
+  height: number;
+  scale?: number;
+  pageHeightPx?: number;
+  pageGapPx?: number;
+  totalPages?: number;
+  marginTopPx?: number;
+  marginBottomPx?: number;
+}) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const { pageSettings, updatePageSettings } = useDocument();
   const [unit] = useRulerUnit();
   const [draggingEdge, setDraggingEdge] = useState<'top' | 'bottom' | null>(null);
+
+  const singlePageH = pageHeightPx ?? height;
+  const effTop = marginTopPx ?? pageSettings.topMargin;
+  const effBottom = marginBottomPx ?? pageSettings.bottomMargin;
+  const stride = singlePageH + pageGapPx;
+  const pageCount = Math.max(1, totalPages);
 
   const scaledHeight = height * scale;
   const majorPx = UNIT_PX[unit];
@@ -343,7 +366,7 @@ export const VerticalRuler = ({ height, scale = 1 }: { height: number; scale?: n
         const nextTop = Math.round(Math.max(12, Math.min(240, relativeY)));
         updatePageSettings({ topMargin: nextTop });
       } else if (draggingEdge === 'bottom') {
-        const nextBottom = Math.round(Math.max(12, Math.min(240, height - relativeY)));
+        const nextBottom = Math.round(Math.max(12, Math.min(240, singlePageH - relativeY)));
         updatePageSettings({ bottomMargin: nextBottom });
       }
     };
@@ -357,7 +380,7 @@ export const VerticalRuler = ({ height, scale = 1 }: { height: number; scale?: n
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
     };
-  }, [draggingEdge, height, updatePageSettings]);
+  }, [draggingEdge, singlePageH, updatePageSettings]);
 
   return (
     <div
@@ -366,17 +389,28 @@ export const VerticalRuler = ({ height, scale = 1 }: { height: number; scale?: n
       className="bg-[var(--ws-surface)]/80 relative hidden w-6 shrink-0 select-none border-r border-[var(--ws-border-strong)] lg:block print:hidden"
       style={{ height: `${scaledHeight}px` }}
     >
-      {/* Shaded top & bottom margin zones */}
-      <div
-        aria-hidden="true"
-        className="bg-[var(--ws-text)]/[0.07] pointer-events-none absolute inset-x-0 top-0"
-        style={{ height: `${pageSettings.topMargin * scale}px` }}
-      />
-      <div
-        aria-hidden="true"
-        className="bg-[var(--ws-text)]/[0.07] pointer-events-none absolute inset-x-0 bottom-0"
-        style={{ height: `${pageSettings.bottomMargin * scale}px` }}
-      />
+      {/* Per-page shaded top/bottom margins and exact page-gap bands aligned pixel-for-pixel with rendered sheets */}
+      {Array.from({ length: pageCount }, (_, i) => {
+        const sheetTop = i * stride;
+        return (
+          <div key={`vr-page-${i}`} aria-hidden="true" className="pointer-events-none">
+            <div
+              className="bg-[var(--ws-text)]/[0.07] absolute inset-x-0"
+              style={{ top: `${sheetTop * scale}px`, height: `${effTop * scale}px` }}
+            />
+            <div
+              className="bg-[var(--ws-text)]/[0.07] absolute inset-x-0"
+              style={{ top: `${(sheetTop + singlePageH - effBottom) * scale}px`, height: `${effBottom * scale}px` }}
+            />
+            {i < pageCount - 1 && (
+              <div
+                className="absolute inset-x-0 border-y border-[var(--ws-border-strong)] bg-[var(--ws-canvas-bed)]"
+                style={{ top: `${(sheetTop + singlePageH) * scale}px`, height: `${pageGapPx * scale}px` }}
+              />
+            )}
+          </div>
+        );
+      })}
 
       {/* Graduated Y ticks */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -461,7 +495,7 @@ export const VerticalRuler = ({ height, scale = 1 }: { height: number; scale?: n
         aria-valuemax={240}
         aria-valuenow={pageSettings.bottomMargin}
         title={`Bottom margin: ${formatRulerValue(pageSettings.bottomMargin, unit)} (drag to adjust, double-click to reset)`}
-        style={{ bottom: `${pageSettings.bottomMargin * scale}px` }}
+        style={{ top: `${(singlePageH - pageSettings.bottomMargin) * scale}px` }}
         onPointerDown={(e) => {
           e.stopPropagation();
           setDraggingEdge('bottom');
@@ -477,7 +511,7 @@ export const VerticalRuler = ({ height, scale = 1 }: { height: number; scale?: n
             updatePageSettings({ bottomMargin: Math.max(12, pageSettings.bottomMargin - step) });
           }
         }}
-        className="group absolute inset-x-0 z-[7] -mb-1.5 flex h-3 cursor-ns-resize items-center justify-end focus-visible:outline-none"
+        className="group absolute inset-x-0 z-[7] -mt-1.5 flex h-3 cursor-ns-resize items-center justify-end focus-visible:outline-none"
       >
         <svg width="7" height="10" viewBox="0 0 7 10" className="fill-[#7272AB] transition-transform group-hover:scale-125">
           <path d="M0 0L7 5L0 10V0Z" />

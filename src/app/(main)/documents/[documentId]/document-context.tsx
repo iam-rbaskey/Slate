@@ -83,6 +83,8 @@ interface DocumentContextValue {
   zoom: number;
   totalPages: number;
   setTotalPages: (pages: number) => void;
+  currentPage: number;
+  setCurrentPage: (page: number) => void;
   showRuler: boolean;
   showFormattingMarks: boolean;
   mobilePrintLayout: boolean;
@@ -154,6 +156,7 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
   const [pageSettings, setPageSettings] = useState<PageSettings>(() => mergePageSettings(initialDocument.pageSettings));
   const [zoom, setZoom] = useState(100);
   const [totalPages, setTotalPages] = useState(1);
+  const [currentPage, setCurrentPage] = useState(1);
   const [showRuler, setShowRuler] = useState(true);
   const [showFormattingMarks, setShowFormattingMarks] = useState(false);
   const [mobilePrintLayout, setMobilePrintLayout] = useState(false);
@@ -608,6 +611,8 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       zoom,
       totalPages,
       setTotalPages,
+      currentPage,
+      setCurrentPage,
       showRuler,
       showFormattingMarks,
       mobilePrintLayout,
@@ -677,6 +682,7 @@ export const DocumentProvider = ({ initialDocument, children }: PropsWithChildre
       pageSettings,
       zoom,
       totalPages,
+      currentPage,
       showRuler,
       showFormattingMarks,
       mobilePrintLayout,

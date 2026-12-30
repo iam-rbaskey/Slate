@@ -25,6 +25,7 @@ import { FootnoteRefExtension } from '@/extensions/footnote-ref';
 import { LineHeightExtension } from '@/extensions/line-height';
 import { MathBlockExtension, MathInlineExtension } from '@/extensions/math-node';
 import { PageBreakExtension } from '@/extensions/page-break';
+import { PaginationExtension, createPaginationPlugin, paginationPluginKey } from '@/extensions/pagination';
 import { ParagraphFormattingExtension } from '@/extensions/paragraph-formatting';
 import { SectionBreakExtension } from '@/extensions/section-break';
 import { CustomTable, CustomTableCell, CustomTableHeader } from '@/extensions/table-cell-bg';
@@ -36,10 +37,10 @@ import { ToggleHeadingExtension } from '@/extensions/toggle-heading';
 import { ToggleSectionExtension } from '@/extensions/toggle-section';
 import { DeletionMark, InsertionMark, TrackChangesExtension } from '@/extensions/track-changes';
 import { uploadImageToStorage } from '@/lib/image-compress';
+import { type PageGeometry, computePageGeometry } from '@/lib/pagination-geometry';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/plans';
 import { cn } from '@/lib/utils';
 import { useEditorStore } from '@/store/use-editor-store';
-import { getPageDimensions } from '@/types/page-settings';
 
 import { BlockHandle } from './block-handle';
 import { useDocument } from './document-context';
@@ -65,6 +66,7 @@ interface EditorProps {
 export const Editor = ({ initialContent = '' }: EditorProps) => {
   const setEditor = useEditorStore((state) => state.setEditor);
   const notifyChange = useEditorStore((state) => state.notifyChange);
+  const setPaginationState = useEditorStore((state) => state.setPaginationState);
   const {
     leftMargin,
     rightMargin,
@@ -74,6 +76,7 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
     zoom,
     totalPages,
     setTotalPages,
+    setCurrentPage,
     showRuler,
     showFormattingMarks,
     mobilePrintLayout,
@@ -81,8 +84,39 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
 
   const rafRef = useRef<number | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
-  const [measuredHeight, setMeasuredHeight] = useState(1056);
-  const { width: pageWidth, height: pageHeight } = getPageDimensions(pageSettings);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  const paginationEnabled = !isMobileViewport || mobilePrintLayout;
+  const geo = computePageGeometry(pageSettings, leftMargin, rightMargin, zoom);
+  const { pageWidthPx: pageWidth, pageHeightPx: pageHeight, marginTopPx: topPad, marginBottomPx: bottomPad, pageGapPx, scale } = geo;
+  const visiblePages = paginationEnabled ? Math.max(1, totalPages) : 1;
+  const paperBg = pageSettings.darkPageCanvas ? '#2F2F2F' : pageSettings.pageColor === '#ffffff' ? '#FCFCFC' : pageSettings.pageColor;
+  const totalCanvasHeight = paginationEnabled ? geo.totalCanvasHeight(visiblePages) : pageHeight;
+
+  const geometryRef = useRef<PageGeometry & { enabled: boolean }>({ ...geo, enabled: paginationEnabled });
+  geometryRef.current = { ...geo, enabled: paginationEnabled };
+
+  const syncMetrics = useCallback(
+    (nextTotal: number, nextCurrent: number) => {
+      const safeTotal = Math.max(1, nextTotal);
+      const safeCurrent = Math.max(1, Math.min(safeTotal, nextCurrent));
+      setTotalPages(safeTotal);
+      setCurrentPage(safeCurrent);
+      setPaginationState(safeTotal, safeCurrent);
+    },
+    [setTotalPages, setCurrentPage, setPaginationState],
+  );
+  const syncMetricsRef = useRef(syncMetrics);
+  syncMetricsRef.current = syncMetrics;
 
   const scheduleToolbarSync = useCallback(() => {
     if (rafRef.current !== null) return;
@@ -100,19 +134,6 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
       }
     };
   }, []);
-
-  // Measure real canvas height for accurate Page X of Y & visual page break dividers.
-  useEffect(() => {
-    const el = sheetRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver((entries) => {
-      const h = entries[0]?.contentRect.height ?? pageHeight;
-      setMeasuredHeight(Math.max(pageHeight, h));
-      setTotalPages(Math.max(1, Math.ceil(h / pageHeight)));
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [pageHeight, setTotalPages]);
 
   const borderStyleClass =
     pageSettings.pageBorder === 'thin'
@@ -133,12 +154,19 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
       scheduleToolbarSync();
       scheduleSave({ content: editor.getHTML() });
     },
-    onSelectionUpdate: () => scheduleToolbarSync(),
+    onSelectionUpdate: () => {
+      scheduleToolbarSync();
+    },
     onTransaction: () => scheduleToolbarSync(),
     onFocus: () => scheduleToolbarSync(),
     onBlur: () => scheduleToolbarSync(),
     onContentError: () => scheduleToolbarSync(),
-    onDestroy: () => setEditor(null),
+    onDestroy: () => {
+      const current = useEditorStore.getState().editor;
+      if (current?.isDestroyed) {
+        setEditor(null);
+      }
+    },
     autofocus: true,
     editorProps: {
       handlePaste(view, event) {
@@ -204,9 +232,9 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
           `min-height: ${pageHeight}px`,
           `padding-left: ${leftMargin}px`,
           `padding-right: ${rightMargin}px`,
-          `padding-top: ${pageSettings.headerText || pageSettings.firstPageHeader ? pageSettings.topMargin + 28 : pageSettings.topMargin}px`,
-          `padding-bottom: ${pageSettings.footerText || pageSettings.showPageNumbers ? pageSettings.bottomMargin + 28 : pageSettings.bottomMargin}px`,
-          `background-color: ${pageSettings.darkPageCanvas ? '#2F2F2F' : pageSettings.pageColor === '#ffffff' ? '#FCFCFC' : pageSettings.pageColor}`,
+          `padding-top: ${topPad}px`,
+          `padding-bottom: ${bottomPad}px`,
+          `background-color: ${paperBg}`,
           pageSettings.columns > 1 ? `column-count: ${pageSettings.columns}; column-gap: 32px` : '',
           pageSettings.hangingIndent > 0 ? `text-indent: -${pageSettings.hangingIndent}px` : '',
         ]
@@ -247,6 +275,10 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
       MathBlockExtension,
       MathInlineExtension,
       PageBreakExtension,
+      PaginationExtension.configure({
+        getGeometry: () => geometryRef.current,
+        onMetricsChange: (t, c) => syncMetricsRef.current(t, c),
+      }),
       ParagraphFormattingExtension,
       SectionBreakExtension,
       StarterKit.configure({
@@ -272,19 +304,77 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
     immediatelyRender: false,
   });
 
-  // Live linked Document Styles injected scoped to the active editor canvas.
+  // Keep store editor reference and pagination plugin attached cleanly across Fast Refresh.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    setEditor(editor);
+    notifyChange();
+    if (!paginationPluginKey.getState(editor.state)) {
+      editor.unregisterPlugin('slatePagination');
+      editor.registerPlugin(
+        createPaginationPlugin({
+          getGeometry: () => geometryRef.current,
+          onMetricsChange: (t, c) => syncMetricsRef.current(t, c),
+        }),
+      );
+    }
+    editor.view.dispatch(editor.state.tr.setMeta(paginationPluginKey, { force: true }).setMeta('addToHistory', false));
+    return () => {
+      if (useEditorStore.getState().editor === editor) {
+        setEditor(null);
+      }
+    };
+  }, [editor, setEditor, notifyChange]);
+
+  // Re-run flow-aware pagination whenever page geometry, margins, headers/footers, columns, or zoom change.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    if (!paginationPluginKey.getState(editor.state)) return;
+    editor.view.dispatch(editor.state.tr.setMeta(paginationPluginKey, { force: true }).setMeta('addToHistory', false));
+  }, [
+    editor,
+    paginationEnabled,
+    pageWidth,
+    pageHeight,
+    leftMargin,
+    rightMargin,
+    topPad,
+    bottomPad,
+    pageSettings.columns,
+    pageSettings.hangingIndent,
+    zoom,
+  ]);
+
+  // Live linked Document Styles + synchronized margins/dimensions for paginated desktop pages.
   const ds = pageSettings.documentStyles;
+  const desktopSheetCss = paginationEnabled
+    ? `
+      .slate-doc-canvas .tiptap {
+        width: ${pageWidth}px !important;
+        min-height: ${totalCanvasHeight}px !important;
+        padding-left: ${leftMargin}px !important;
+        padding-right: ${rightMargin}px !important;
+        padding-top: ${topPad}px !important;
+        padding-bottom: ${bottomPad}px !important;
+        background-color: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        column-count: ${pageSettings.columns > 1 ? pageSettings.columns : 'auto'};
+        column-gap: ${pageSettings.columns > 1 ? '32px' : 'normal'};
+        text-indent: ${pageSettings.hangingIndent > 0 ? `-${pageSettings.hangingIndent}px` : '0'};
+      }
+    `
+    : '';
   const scopedStylesCss = pageSettings.darkPageCanvas
-    ? ''
+    ? desktopSheetCss
     : `
+      ${desktopSheetCss}
       .slate-doc-canvas .tiptap p { font-family: "${ds.normal.fontFamily}", sans-serif; font-size: ${ds.normal.fontSize}; line-height: ${ds.normal.lineHeight}; }
       .slate-doc-canvas .tiptap h1 { font-family: "${ds.h1.fontFamily}", sans-serif; font-size: ${ds.h1.fontSize}; color: ${ds.h1.color}; font-weight: ${ds.h1.fontWeight}; line-height: ${ds.h1.lineHeight}; }
       .slate-doc-canvas .tiptap h2 { font-family: "${ds.h2.fontFamily}", sans-serif; font-size: ${ds.h2.fontSize}; color: ${ds.h2.color}; font-weight: ${ds.h2.fontWeight}; line-height: ${ds.h2.lineHeight}; }
       .slate-doc-canvas .tiptap h3 { font-family: "${ds.h3.fontFamily}", sans-serif; font-size: ${ds.h3.fontSize}; color: ${ds.h3.color}; font-weight: ${ds.h3.fontWeight}; line-height: ${ds.h3.lineHeight}; }
       .slate-doc-canvas .tiptap blockquote { font-family: "${ds.quote.fontFamily}", serif; font-size: ${ds.quote.fontSize}; color: ${ds.quote.color}; line-height: ${ds.quote.lineHeight}; }
     `;
-
-  const scale = zoom / 100;
 
   return (
     <div
@@ -303,7 +393,17 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
       )}
 
       <div className="mx-auto flex justify-center pb-2 pt-0 sm:pb-4 print:w-full print:min-w-0 print:py-0">
-        {showRuler && <VerticalRuler height={measuredHeight} scale={scale} />}
+        {showRuler && (
+          <VerticalRuler
+            height={totalCanvasHeight}
+            scale={scale}
+            pageHeightPx={pageHeight}
+            pageGapPx={pageGapPx}
+            totalPages={visiblePages}
+            marginTopPx={topPad}
+            marginBottomPx={bottomPad}
+          />
+        )}
 
         <div
           ref={sheetRef}
@@ -313,16 +413,80 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
           )}
           style={{
             width: `${pageWidth}px`,
-            boxShadow: 'var(--paper-shadow)',
+            minHeight: paginationEnabled ? `${totalCanvasHeight}px` : undefined,
+            boxShadow: paginationEnabled ? 'none' : 'var(--paper-shadow)',
             marginRight: scale !== 1 ? `${(scale - 1) * pageWidth}px` : undefined,
             transform: scale !== 1 ? `scale(${scale})` : undefined,
             transformOrigin: 'top left',
-            marginBottom: scale !== 1 ? `${(scale - 1) * measuredHeight}px` : undefined,
+            marginBottom: scale !== 1 ? `${(scale - 1) * totalCanvasHeight}px` : undefined,
           }}
         >
+          {/* Physical floating sheet cards (Page 1..N) with headers, footers, page numbers & clean ambient gaps */}
+          {paginationEnabled &&
+            Array.from({ length: visiblePages }, (_, i) => {
+              const pageNum = i + 1;
+              const pageHeader = pageSettings.oddEvenHeaders && pageNum % 2 === 0 ? pageSettings.evenHeader : pageSettings.headerText;
+              const isFirst = pageNum === 1;
+              const isLast = pageNum === visiblePages;
+              return (
+                <div
+                  key={`page-bg-${pageNum}`}
+                  aria-hidden="true"
+                  className={cn(
+                    'slate-page-bg pointer-events-none absolute inset-x-0 z-0 flex flex-col justify-between rounded-[6px] print:hidden',
+                    borderStyleClass,
+                  )}
+                  style={{
+                    top: `${i * (pageHeight + pageGapPx)}px`,
+                    height: `${pageHeight}px`,
+                    backgroundColor: paperBg,
+                    boxShadow: 'var(--paper-shadow)',
+                  }}
+                >
+                  {/* Non-editable header mirror for Pages 2..N (Page 1 uses editable input above) */}
+                  <div
+                    className="flex h-7 items-center justify-center text-center text-xs text-slate-400"
+                    style={{ paddingLeft: leftMargin, paddingRight: rightMargin }}
+                  >
+                    {!isFirst && pageHeader}
+                  </div>
+
+                  {pageSettings.watermarkText && (
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+                      <span
+                        className="-rotate-45 select-none whitespace-nowrap text-7xl font-black uppercase tracking-widest text-slate-900"
+                        style={{ opacity: pageSettings.watermarkOpacity }}
+                      >
+                        {pageSettings.watermarkText}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Non-editable footer mirror for Pages 1..N-1 (last page uses editable input below) */}
+                  <div
+                    className="flex items-center justify-between py-1.5 text-xs text-slate-500"
+                    style={{ paddingLeft: leftMargin, paddingRight: rightMargin }}
+                  >
+                    {!isLast && (
+                      <>
+                        <span className="truncate">
+                          {isFirst && pageSettings.differentFirstPage ? pageSettings.firstPageFooter : pageSettings.footerText}
+                        </span>
+                        {pageSettings.showPageNumbers && (
+                          <span className="shrink-0 font-medium">
+                            Page {pageNum} of {visiblePages}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
           <BlockHandle />
 
-          {/* Click-to-edit page header */}
+          {/* Click-to-edit page 1 header */}
           <input
             type="text"
             aria-label="Page header"
@@ -343,7 +507,8 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
             }}
           />
 
-          {pageSettings.watermarkText && (
+          {/* Mobile reflow watermark fallback (desktop renders watermark per page card above) */}
+          {!paginationEnabled && pageSettings.watermarkText && (
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center overflow-hidden">
               <span
                 className="-rotate-45 select-none whitespace-nowrap text-7xl font-black uppercase tracking-widest text-slate-900"
@@ -354,33 +519,11 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
             </div>
           )}
 
-          {/* Visual multi-page divider bands (Page 2..N) */}
-          {totalPages > 1 &&
-            Array.from({ length: totalPages - 1 }, (_, i) => {
-              const y = (i + 1) * pageHeight;
-              const pageNum = i + 2;
-              const headerForPage = pageSettings.oddEvenHeaders && pageNum % 2 === 0 ? pageSettings.evenHeader : pageSettings.headerText;
-              return (
-                <div
-                  key={pageNum}
-                  aria-hidden="true"
-                  style={{ top: y }}
-                  className={cn(
-                    'pointer-events-none absolute inset-x-0 z-[2] items-center justify-between border-t-2 border-dashed border-slate-300 bg-[#f9fbfd]/70 px-4 py-0.5 text-[10px] font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-950/70 print:hidden',
-                    mobilePrintLayout ? 'flex' : 'hidden md:flex',
-                  )}
-                >
-                  <span>{headerForPage || `Page ${pageNum}`}</span>
-                  <span>
-                    Page {pageNum} of {totalPages}
-                  </span>
-                </div>
-              );
-            })}
+          <div className="relative z-[1]">
+            <EditorContent editor={editor} />
+          </div>
 
-          <EditorContent editor={editor} />
-
-          {/* Click-to-edit page footer with real Page X of Y */}
+          {/* Click-to-edit final page footer with accurate Page N of N */}
           <div
             className={cn(
               'absolute inset-x-0 bottom-0 z-[3] flex items-center justify-between py-1.5 text-xs text-slate-500',
@@ -394,9 +537,13 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
             <input
               type="text"
               aria-label="Page footer"
-              value={pageSettings.differentFirstPage ? pageSettings.firstPageFooter : pageSettings.footerText}
+              value={visiblePages === 1 && pageSettings.differentFirstPage ? pageSettings.firstPageFooter : pageSettings.footerText}
               onChange={(e) =>
-                updatePageSettings(pageSettings.differentFirstPage ? { firstPageFooter: e.target.value } : { footerText: e.target.value })
+                updatePageSettings(
+                  visiblePages === 1 && pageSettings.differentFirstPage
+                    ? { firstPageFooter: e.target.value }
+                    : { footerText: e.target.value },
+                )
               }
               placeholder="Click to add footer..."
               className={cn(
@@ -405,7 +552,11 @@ export const Editor = ({ initialContent = '' }: EditorProps) => {
                 (pageSettings.footerText || pageSettings.firstPageFooter) && 'opacity-100 print:opacity-100',
               )}
             />
-            {pageSettings.showPageNumbers && <span className="shrink-0 font-medium">Page 1 of {totalPages}</span>}
+            {pageSettings.showPageNumbers && (
+              <span className="shrink-0 font-medium">
+                Page {visiblePages} of {visiblePages}
+              </span>
+            )}
           </div>
         </div>
       </div>
