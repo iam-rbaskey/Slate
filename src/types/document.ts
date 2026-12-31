@@ -2,6 +2,11 @@ import type { PageSettings } from './page-settings';
 
 export type DocumentKind = 'doc' | 'markdown' | 'json' | 'code';
 
+export interface DocumentPreviewBlock {
+  type: 'heading' | 'text' | 'list' | 'code' | 'quote' | 'table';
+  text: string;
+}
+
 export interface LocalDocument {
   id: string;
   /** Short random base62 identifier used in public URLs (`slug-publicId`). */
@@ -25,7 +30,10 @@ export interface LocalDocument {
 export type DocumentSummary = Pick<
   LocalDocument,
   'id' | 'publicId' | 'title' | 'kind' | 'language' | 'createdAt' | 'updatedAt' | 'expiresAt' | 'folder' | 'isStarred' | 'deletedAt'
->;
+> & {
+  /** Compact server-extracted plain-text overview for grid view thumbnails. */
+  preview?: DocumentPreviewBlock[];
+};
 
 export interface CustomTemplate {
   id: string;

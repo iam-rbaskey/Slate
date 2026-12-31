@@ -1,4 +1,4 @@
-import { CopyIcon, ExternalLinkIcon, FilePenIcon, FolderIcon, MoreVerticalIcon, RotateCcwIcon, StarIcon, Trash2Icon } from 'lucide-react';
+import { CopyIcon, ExternalLinkIcon, FilePenIcon, FolderIcon, MoreHorizontalIcon, RotateCcwIcon, StarIcon, Trash2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { RemoveDialog } from '@/components/remove-dialog';
@@ -103,9 +103,9 @@ export const DocumentMenu = ({ documentId, title, isStarred, folder, isTrashed, 
           variant="ghost"
           size="icon"
           aria-label="Document options"
-          className="size-8 rounded-[9px]"
+          className="size-8 rounded-[9px] text-[var(--ws-text-muted)] hover:bg-[var(--ws-surface-hover)] hover:text-[var(--ws-text)]"
         >
-          <MoreVerticalIcon className="size-4" />
+          <MoreHorizontalIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>
 

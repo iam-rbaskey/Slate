@@ -2,6 +2,7 @@ import { editorMargin, editorRulerMarkersMargin, editorWidth } from '@/config/ed
 import type { DocumentKind, DocumentSummary, DocumentsListResponse, LocalDocument } from '@/types/document';
 import type { PageSettings } from '@/types/page-settings';
 
+import { extractDocumentPreview } from './document-preview';
 import { generatePublicId, parseDocumentParam } from './document-url';
 import { FREE_PLAN_EXPIRY_DAYS, MAX_DOCUMENT_HTML_BYTES } from './plans';
 import { createClient } from './supabase/server';
@@ -68,12 +69,27 @@ interface DocumentRow extends DocumentSummaryRow {
   page_settings?: Partial<PageSettings> | null;
 }
 
+interface DocumentListRow extends DocumentSummaryRow {
+  content?: string | null;
+}
+
 const BASE_SUMMARY_COLUMNS = 'id, title, kind, language, created_at, updated_at, expires_at';
 const WORKSPACE_SUMMARY_COLUMNS = `${BASE_SUMMARY_COLUMNS}, folder, is_starred, deleted_at`;
 const EXT_SUMMARY_COLUMNS = `${WORKSPACE_SUMMARY_COLUMNS}, public_id`;
+const BASE_LIST_COLUMNS = `${BASE_SUMMARY_COLUMNS}, content`;
+const WORKSPACE_LIST_COLUMNS = `${WORKSPACE_SUMMARY_COLUMNS}, content`;
+const EXT_LIST_COLUMNS = `${EXT_SUMMARY_COLUMNS}, content`;
 const BASE_FULL_COLUMNS = `${BASE_SUMMARY_COLUMNS}, content, left_margin, right_margin`;
 const WORKSPACE_FULL_COLUMNS = `${WORKSPACE_SUMMARY_COLUMNS}, content, left_margin, right_margin, page_settings`;
 const EXT_FULL_COLUMNS = `${EXT_SUMMARY_COLUMNS}, content, left_margin, right_margin, page_settings`;
+
+function mapListSummaryRow(row: DocumentListRow): DocumentSummary {
+  const summary = mapSummaryRow(row);
+  return {
+    ...summary,
+    preview: extractDocumentPreview(row.content, summary.kind),
+  };
+}
 
 function mapSummaryRow(row: DocumentSummaryRow): DocumentSummary {
   return {
@@ -112,7 +128,7 @@ export async function listDocuments(
 
   const supabase = await createClient();
 
-  for (const cols of [EXT_SUMMARY_COLUMNS, WORKSPACE_SUMMARY_COLUMNS]) {
+  for (const cols of [EXT_LIST_COLUMNS, WORKSPACE_LIST_COLUMNS]) {
     let query = supabase
       .from('documents')
       .select(cols, { count: 'exact' })
@@ -130,7 +146,7 @@ export async function listDocuments(
 
     const result = await query;
     if (!result.error) {
-      const items = ((result.data ?? []) as unknown as DocumentSummaryRow[]).map(mapSummaryRow);
+      const items = ((result.data ?? []) as unknown as DocumentListRow[]).map(mapListSummaryRow);
       const total = result.count ?? offset + items.length;
       const nextOffset = offset + items.length;
       const hasMore = nextOffset < total;
@@ -147,7 +163,7 @@ export async function listDocuments(
 
   let baseQuery = supabase
     .from('documents')
-    .select(BASE_SUMMARY_COLUMNS, { count: 'exact' })
+    .select(BASE_LIST_COLUMNS, { count: 'exact' })
     .order('updated_at', { ascending: false })
     .range(offset, offset + limit - 1);
 
@@ -156,7 +172,7 @@ export async function listDocuments(
   const { data, error, count } = await baseQuery;
   if (error) throw new Error(`Failed to list documents: ${error.message}`);
 
-  const items = ((data ?? []) as DocumentSummaryRow[]).map(mapSummaryRow);
+  const items = ((data ?? []) as DocumentListRow[]).map(mapListSummaryRow);
   const total = count ?? offset + items.length;
   const nextOffset = offset + items.length;
   const hasMore = nextOffset < total;

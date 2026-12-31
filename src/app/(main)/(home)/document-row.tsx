@@ -1,10 +1,8 @@
 import { format } from 'date-fns';
-import { ClockIcon, FileCode2Icon, FileJsonIcon, FileTextIcon, FolderIcon, HardDriveIcon, StarIcon } from 'lucide-react';
+import { FileCode2Icon, FileJsonIcon, FileTextIcon, StarIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { SiGoogledocs } from 'react-icons/si';
 import { toast } from 'sonner';
 
-import { TableCell, TableRow } from '@/components/ui/table';
 import { getDocumentPath } from '@/lib/document-url';
 import { updateDocument } from '@/lib/documents-api';
 import { getExpiryInfo } from '@/lib/plans';
@@ -19,48 +17,39 @@ interface DocumentRowProps {
   isTrashedView?: boolean;
 }
 
-export const ExpiryBadge = ({ createdAt, expiresAt }: { createdAt: number; expiresAt?: number | null }) => {
+export const ExpiryLabel = ({ createdAt, expiresAt }: { createdAt: number; expiresAt?: number | null }) => {
   const expiry = getExpiryInfo(createdAt, expiresAt);
-  if (!expiry) return null;
+  if (!expiry) return <span className="text-[12.5px] text-[var(--ws-text-muted)]">—</span>;
+
+  const isUrgent = expiry.tone === 'warning' || expiry.tone === 'urgent' || expiry.tone === 'expired';
 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-[8px] border px-2 py-0.5 text-[10.5px] font-medium',
-        expiry.tone === 'neutral' && 'border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] text-[var(--ws-text-secondary)]',
-        expiry.tone === 'warning' && 'border-[#7899D4]/40 bg-[var(--accent-secondary-soft)] text-[#7899D4]',
-        (expiry.tone === 'urgent' || expiry.tone === 'expired') && 'border-[#7899D4]/70 bg-[var(--accent-secondary-soft)] text-[#7899D4]',
+        'inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] tabular-nums',
+        isUrgent ? 'font-medium text-[#7899D4]' : 'text-[var(--ws-text-muted)]',
       )}
     >
-      <ClockIcon className="size-3" />
+      <span
+        aria-hidden="true"
+        className={cn('size-1.5 rounded-full', isUrgent ? 'bg-[#7899D4]' : 'bg-[var(--ws-text-muted)] opacity-45')}
+      />
       {expiry.label}
     </span>
   );
 };
 
-const KindBadge = ({ kind, language }: { kind?: DocumentSummary['kind']; language?: string }) => {
-  if (kind === 'json') {
-    return (
-      <span className="ml-2 rounded-[7px] border border-[#7899D4]/40 bg-[var(--accent-secondary-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#7899D4]">
-        JSON
-      </span>
-    );
-  }
-  if (kind === 'markdown') {
-    return (
-      <span className="ml-2 rounded-[7px] border border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--ws-text-secondary)]">
-        MD
-      </span>
-    );
-  }
-  if (kind === 'code') {
-    return (
-      <span className="ml-2 rounded-[7px] border border-[#7272AB]/40 bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--ws-text)]">
-        {language || 'CODE'}
-      </span>
-    );
-  }
-  return null;
+export function getKindLabel(kind?: DocumentSummary['kind'], language?: string): string {
+  if (kind === 'json') return 'JSON';
+  if (kind === 'markdown') return 'MD';
+  if (kind === 'code') return (language || 'CODE').toUpperCase();
+  return 'DOC';
+}
+
+export const DocumentTypeIcon = ({ kind, className }: { kind?: DocumentSummary['kind']; className?: string }) => {
+  if (kind === 'json') return <FileJsonIcon className={cn('size-[18px] text-[#7899D4]', className)} />;
+  if (kind === 'code') return <FileCode2Icon className={cn('size-[18px] text-[#7272AB]', className)} />;
+  return <FileTextIcon className={cn('size-[18px] text-[var(--ws-text-muted)]', className)} />;
 };
 
 export const DocumentRow = ({ document, onChanged, isTrashedView }: DocumentRowProps) => {
@@ -85,57 +74,70 @@ export const DocumentRow = ({ document, onChanged, isTrashedView }: DocumentRowP
     }
   };
 
+  const kindLabel = getKindLabel(document.kind, document.language);
+
   return (
-    <TableRow onClick={onRowClick} className={cn(!isTrashedView && 'cursor-pointer')}>
-      <TableCell className="w-[38px] pr-1 sm:w-[50px] sm:pr-2">
-        {document.kind === 'json' ? (
-          <FileJsonIcon className="size-5 text-[#7899D4]" />
-        ) : document.kind === 'markdown' ? (
-          <FileTextIcon className="size-5 text-[var(--ws-text-secondary)]" />
-        ) : document.kind === 'code' ? (
-          <FileCode2Icon className="size-5 text-[#7272AB]" />
-        ) : (
-          <SiGoogledocs className="size-5 fill-[var(--ws-text-secondary)]" />
-        )}
-      </TableCell>
+    <div
+      role={isTrashedView ? undefined : 'button'}
+      tabIndex={isTrashedView ? undefined : 0}
+      onClick={onRowClick}
+      onKeyDown={(e) => {
+        if (!isTrashedView && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          onRowClick();
+        }
+      }}
+      className={cn(
+        'group grid min-h-[58px] grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-3.5 border-b border-[var(--ws-border)] px-2 py-2.5 transition-colors duration-150 sm:grid-cols-[24px_minmax(0,1fr)_32px_118px_108px_36px] sm:gap-x-4 sm:px-3',
+        !isTrashedView && 'cursor-pointer hover:bg-[var(--ws-surface-subtle)]',
+      )}
+    >
+      <div className="flex items-center justify-center">
+        <DocumentTypeIcon kind={document.kind} />
+      </div>
 
-      <TableCell className="min-w-[140px] font-medium text-[var(--ws-text)] md:w-[40%]">
-        <span className="inline-flex flex-wrap items-center gap-1.5">
-          {!isTrashedView && (
-            <button
-              type="button"
-              aria-label="Toggle star"
-              onClick={(e) => void onStarClick(e)}
-              className="text-[var(--ws-text-muted)] transition-colors duration-150 hover:text-[#7899D4]"
-            >
-              <StarIcon className={cn('size-3.5', document.isStarred && 'fill-[#7899D4] text-[#7899D4]')} />
-            </button>
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="truncate text-[14px] font-medium text-[var(--ws-text)]">{document.title}</span>
+          {kindLabel !== 'DOC' && (
+            <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.07em] text-[var(--ws-text-muted)]">{kindLabel}</span>
           )}
-          <span>{document.title}</span>
-          <KindBadge kind={document.kind} language={document.language} />
-          {document.folder && (
-            <span className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--ws-border)] bg-[var(--ws-surface-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--ws-text-secondary)]">
-              <FolderIcon className="size-2.5" />
-              {document.folder}
-            </span>
-          )}
-        </span>
-      </TableCell>
-
-      <TableCell className="hidden text-muted-foreground md:table-cell">
-        <div className="flex items-center gap-2">
-          <HardDriveIcon className="size-4" />
-          Cloud
         </div>
-      </TableCell>
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[var(--ws-text-muted)] sm:hidden">
+          <span className="tabular-nums">{format(new Date(document.updatedAt), 'MMM dd, yyyy')}</span>
+          {document.folder && <span>· {document.folder}</span>}
+        </div>
+        {document.folder && <p className="mt-0.5 hidden truncate text-[12px] text-[var(--ws-text-muted)] sm:block">{document.folder}</p>}
+      </div>
 
-      <TableCell>
-        <ExpiryBadge createdAt={document.createdAt} expiresAt={document.expiresAt} />
-      </TableCell>
+      <div className="hidden items-center justify-center sm:flex">
+        {!isTrashedView && (
+          <button
+            type="button"
+            aria-label={document.isStarred ? 'Remove star' : 'Add star'}
+            onClick={(e) => void onStarClick(e)}
+            className={cn(
+              'rounded-[7px] p-1 text-[var(--ws-text-muted)] transition-all duration-150 hover:text-[#7899D4]',
+              document.isStarred ? 'opacity-100' : 'opacity-0 focus-visible:opacity-100 group-hover:opacity-100',
+            )}
+          >
+            <StarIcon className={cn('size-3.5', document.isStarred && 'fill-[#7899D4] text-[#7899D4]')} />
+          </button>
+        )}
+      </div>
 
-      <TableCell className="hidden text-muted-foreground md:table-cell">{format(new Date(document.updatedAt), 'MMM dd, yyyy')}</TableCell>
+      <div className="hidden sm:block">
+        <ExpiryLabel createdAt={document.createdAt} expiresAt={document.expiresAt} />
+      </div>
 
-      <TableCell className="text-right">
+      <div className="hidden text-[12.5px] tabular-nums text-[var(--ws-text-muted)] sm:block">
+        {format(new Date(document.updatedAt), 'MMM dd, yyyy')}
+      </div>
+
+      <div className="flex items-center justify-end gap-1">
+        {!isTrashedView && document.isStarred && (
+          <StarIcon aria-hidden="true" className="size-3.5 fill-[#7899D4] text-[#7899D4] sm:hidden" />
+        )}
         <DocumentMenu
           documentId={document.id}
           title={document.title}
@@ -145,7 +147,7 @@ export const DocumentRow = ({ document, onChanged, isTrashedView }: DocumentRowP
           onNewTab={onNewTabClick}
           onChanged={onChanged}
         />
-      </TableCell>
-    </TableRow>
+      </div>
+    </div>
   );
 };
